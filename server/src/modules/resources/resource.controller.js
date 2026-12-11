@@ -123,6 +123,16 @@ async function dashboard(req, res) {
   return sendSuccess(res, 200, result, 'Resource dashboard loaded');
 }
 
+async function lowStock(req, res) {
+  const rows = await service.lowStock(req.user);
+  return sendSuccess(res, 200, { lowStock: rows, alerts: rows }, 'Low-stock resources loaded');
+}
+
+async function updateMinimumStock(req, res) {
+  const result = await service.updateMinimumStock(req.params.resourceId, req.body.minimumStockLevel, req.user);
+  return sendSuccess(res, 200, { inventory: result.rows, stock: result.rows }, 'Minimum stock level updated');
+}
+
 module.exports = {
   listCategories, getCategory, createCategory, updateCategory, removeCategory,
   list, getById, create, update, updateStatus, remove,
@@ -130,4 +140,5 @@ module.exports = {
   getAssignment, updateAssignment,
   createMovement, listMovements, createImage, removeImage,
   listStock, listTransactions, createTransaction, dashboard,
+  lowStock, updateMinimumStock,
 };

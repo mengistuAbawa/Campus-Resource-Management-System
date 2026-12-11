@@ -4,10 +4,12 @@ import { toast } from 'react-toastify'
 import PageHeader from '../../components/common/PageHeader'
 import LoadingSkeleton from '../../components/common/LoadingSkeleton'
 import { api, getErrorMessage } from '../../services/api'
+import { useSearchParams } from 'react-router-dom'
 
 const emptyDraft = { resourceId: '', assignedUserId: '', departmentId: '', expectedReturnDate: '', purpose: '', notes: '' }
 
 export default function ResourceAssignmentsPage() {
+  const [searchParams] = useSearchParams()
   const [assignments, setAssignments] = useState([])
   const [resources, setResources] = useState([])
   const [users, setUsers] = useState([])
@@ -21,6 +23,10 @@ export default function ResourceAssignmentsPage() {
   const [returning, setReturning] = useState(null)
   const [returnCondition, setReturnCondition] = useState('GOOD')
   const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'assign') setAssigning(true)
+  }, [searchParams])
 
   useEffect(() => {
     let active = true
@@ -95,7 +101,7 @@ export default function ResourceAssignmentsPage() {
                 <td>{assignment.assignedUserName || 'Department assignment'}</td><td>{assignment.departmentName || '—'}</td>
                 <td>{new Date(assignment.assignmentDate).toLocaleDateString()}</td>
                 <td>{assignment.expectedReturnDate ? new Date(assignment.expectedReturnDate).toLocaleDateString() : '—'}</td>
-                <td><span className={`status-pill status-${assignment.status.toLowerCase()}`}>{assignment.status}</span></td>
+                <td><span className={`status-pill ${assignment.isOverdue ? 'status-inactive' : `status-${assignment.status.toLowerCase()}`}`}>{assignment.isOverdue ? 'OVERDUE' : assignment.status}</span></td>
                 <td>{assignment.status === 'ACTIVE' ? <button className="button button-secondary" onClick={() => { setReturning(assignment); setReturnCondition('GOOD') }}>Return</button> : '—'}</td>
               </tr>
             ))}</tbody></table></div>

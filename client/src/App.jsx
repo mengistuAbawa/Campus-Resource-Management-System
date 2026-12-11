@@ -31,6 +31,10 @@ const SuperAdminReportsPage = lazy(() => import('./pages/admin/SuperAdminReports
 const SuperAdminOperationsPage = lazy(() => import('./pages/admin/SuperAdminOperationsPage'))
 const SystemSettingsPage = lazy(() => import('./pages/admin/SystemSettingsPage'))
 const DepartmentHeadDashboard = lazy(() => import('./pages/dashboards/DepartmentHeadDashboard'))
+const ResourceManagerDashboard = lazy(() => import('./pages/dashboards/ResourceManagerDashboard'))
+const StudentDashboard = lazy(() => import('./pages/dashboards/StudentDashboard'))
+const MaintenanceDashboard = lazy(() => import('./pages/dashboards/MaintenanceDashboard'))
+const SecurityDashboard = lazy(() => import('./pages/dashboards/SecurityDashboard'))
 
 const roles = [
   'super_admin',
@@ -106,6 +110,35 @@ function WorkspaceRoutes() {
           <Route path="/department/maintenance" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="maintenance" /></RoleProtectedRoute>} />
           <Route path="/department/reports" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="reports" /></RoleProtectedRoute>} />
           <Route path="/department/notifications" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="notifications" /></RoleProtectedRoute>} />
+          <Route path="/student/overview" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="overview" /></RoleProtectedRoute>} />
+          <Route path="/student/resources" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="resources" /></RoleProtectedRoute>} />
+          <Route path="/student/rooms" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="rooms" /></RoleProtectedRoute>} />
+          <Route path="/student/laboratories" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="laboratories" /></RoleProtectedRoute>} />
+          <Route path="/student/facilities" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="facilities" /></RoleProtectedRoute>} />
+          <Route path="/student/book-room" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="book-room" /></RoleProtectedRoute>} />
+          <Route path="/student/equipment" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="equipment" /></RoleProtectedRoute>} />
+          <Route path="/student/bookings" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="bookings" /></RoleProtectedRoute>} />
+          <Route path="/student/assignments" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="assignments" /></RoleProtectedRoute>} />
+          <Route path="/student/history" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="history" /></RoleProtectedRoute>} />
+          <Route path="/student/notifications" element={<RoleProtectedRoute roles={['student']}><StudentDashboard section="notifications" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/overview" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="overview" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/assigned" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="assigned" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/requests" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="requests" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/report" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="report" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/progress" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="progress" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/completed" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="completed" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/history" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="history" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/schedule" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="schedule" /></RoleProtectedRoute>} />
+          <Route path="/maintenance/notifications" element={<RoleProtectedRoute roles={['maintenance_technician']}><MaintenanceDashboard section="notifications" /></RoleProtectedRoute>} />
+          <Route path="/security/overview" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="overview" /></RoleProtectedRoute>} />
+          <Route path="/security/today" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="today" /></RoleProtectedRoute>} />
+          <Route path="/security/verification" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="verification" /></RoleProtectedRoute>} />
+          <Route path="/security/rooms" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="rooms" /></RoleProtectedRoute>} />
+          <Route path="/security/logs" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="logs" /></RoleProtectedRoute>} />
+          <Route path="/security/checkin" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="checkin" /></RoleProtectedRoute>} />
+          <Route path="/security/checkout" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="checkout" /></RoleProtectedRoute>} />
+          <Route path="/security/incidents" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="incidents" /></RoleProtectedRoute>} />
+          <Route path="/security/notifications" element={<RoleProtectedRoute roles={['security_officer']}><SecurityDashboard section="notifications" /></RoleProtectedRoute>} />
           <Route path="/admin/approvals" element={<RoleProtectedRoute roles={adminRoles}><ApprovalsPage /></RoleProtectedRoute>} />
           <Route path="/admin/users" element={<RoleProtectedRoute roles={adminRoles}><UsersPage /></RoleProtectedRoute>} />
           <Route path="/profile" element={<ProfilePage />} />
@@ -116,6 +149,9 @@ function WorkspaceRoutes() {
           <Route path="/resource-categories" element={<RoleProtectedRoute roles={resourceManagerRoles}><ResourceCategoriesPage /></RoleProtectedRoute>} />
           <Route path="/resources/assignments" element={<RoleProtectedRoute roles={resourceManagerRoles}><ResourceAssignmentsPage /></RoleProtectedRoute>} />
           <Route path="/inventory" element={<RoleProtectedRoute roles={resourceManagerRoles}><InventoryPage /></RoleProtectedRoute>} />
+          <Route path="/inventory/low-stock" element={<RoleProtectedRoute roles={resourceManagerRoles}><InventoryPage lowOnly /></RoleProtectedRoute>} />
+          <Route path="/dashboard/resource-maintenance" element={<RoleProtectedRoute roles={['super_admin','campus_admin','resource_manager']}><ResourceManagerDashboard section="maintenance" /></RoleProtectedRoute>} />
+          <Route path="/dashboard/resource-reports" element={<RoleProtectedRoute roles={['super_admin','campus_admin','resource_manager']}><ResourceManagerDashboard section="reports" /></RoleProtectedRoute>} />
           <Route path="/admin/roles" element={<RoleProtectedRoute roles={['super_admin']}><RolesPermissionsPage /></RoleProtectedRoute>} />
           <Route path="/admin/audit-logs" element={<RoleProtectedRoute roles={['super_admin']}><AuditLogsPage /></RoleProtectedRoute>} />
           <Route path="/admin/reports" element={<RoleProtectedRoute roles={['super_admin']}><SuperAdminReportsPage /></RoleProtectedRoute>} />

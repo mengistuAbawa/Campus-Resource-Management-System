@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ArrowRightLeft, Eye, PackagePlus, Search } from 'lucide-react'
 import { toast } from 'react-toastify'
 import PageHeader from '../../components/common/PageHeader'
@@ -17,6 +18,7 @@ const emptyDraft = {
 const display = (value) => value ? value.replaceAll('_', ' ') : '—'
 
 export default function ResourcesPage() {
+  const [searchParams] = useSearchParams()
   const [resources, setResources] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 })
   const [searchText, setSearchText] = useState('')
@@ -32,6 +34,10 @@ export default function ResourcesPage() {
   const [transfer, setTransfer] = useState(null)
   const [transferDraft, setTransferDraft] = useState({ roomId: '', departmentId: '', reason: '', notes: '' })
   const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'add') setEditing({})
+  }, [searchParams])
 
   useEffect(() => {
     let active = true

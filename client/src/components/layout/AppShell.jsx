@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
-import { Building2, ClipboardCheck, LayoutDashboard, Package, PackageSearch, Boxes, UserRound, Users, ShieldCheck, CalendarDays, Wrench, ChartNoAxesCombined, ScrollText, Settings } from 'lucide-react'
+import { Building2, ClipboardCheck, LayoutDashboard, Package, PackageSearch, Boxes, UserRound, Users, ShieldCheck, CalendarDays, Wrench, ChartNoAxesCombined, ScrollText, Settings, Bell } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../hooks/useAuth'
 import { api, getErrorMessage } from '../../services/api'
@@ -72,7 +72,67 @@ export default function AppShell() {
     { to: '/profile', label: 'Profile', icon: UserRound },
   ]
 
-  const navigation = user.role === 'super_admin' ? superAdminNavigation : user.role === 'department_head' ? departmentHeadNavigation : [
+  const resourceManagerNavigation = [
+    { to: '/dashboard', label: 'Dashboard Overview', icon: LayoutDashboard },
+    { to: '/resources', label: 'All Resources', icon: Package },
+    { to: '/resources?action=add', label: 'Add New Resource', icon: PackageSearch },
+    { to: '/resource-categories', label: 'Resource Categories', icon: Building2 },
+    { to: '/resources/assignments', label: 'Resource Assignments', icon: ClipboardCheck },
+    { to: '/resources/assignments?action=assign', label: 'Assign Resource', icon: ClipboardCheck },
+    { to: '/resources/assignments?action=return', label: 'Return Resource', icon: ClipboardCheck },
+    { to: '/resources', label: 'Resource Transfers', icon: PackageSearch },
+    { to: '/inventory', label: 'Inventory Management', icon: Boxes },
+    { to: '/inventory?action=stock-in', label: 'Stock In', icon: Boxes },
+    { to: '/inventory?action=stock-out', label: 'Stock Out', icon: Boxes },
+    { to: '/inventory/low-stock', label: 'Low Stock Alerts', icon: Wrench },
+    { to: '/dashboard/resource-maintenance', label: 'Maintenance Overview', icon: Wrench },
+    { to: '/dashboard/resource-reports', label: 'Resource Reports', icon: ChartNoAxesCombined },
+    { to: '/department/notifications', label: 'Notifications', icon: CalendarDays },
+    { to: '/profile', label: 'Profile', icon: UserRound },
+  ]
+
+  const studentNavigation = [
+    { to: '/student/overview', label: 'Dashboard Overview', icon: LayoutDashboard },
+    { to: '/student/resources', label: 'Browse Campus Resources', icon: Package },
+    { to: '/student/rooms', label: 'Browse Rooms', icon: Building2 },
+    { to: '/student/laboratories', label: 'Browse Laboratories', icon: Building2 },
+    { to: '/student/facilities', label: 'Browse Facilities', icon: Building2 },
+    { to: '/student/book-room', label: 'Book a Room', icon: CalendarDays },
+    { to: '/student/equipment', label: 'Request Equipment', icon: PackageSearch },
+    { to: '/student/bookings', label: 'My Bookings', icon: ClipboardCheck },
+    { to: '/student/assignments', label: 'My Assigned Resources', icon: Package },
+    { to: '/student/history', label: 'Booking History', icon: CalendarDays },
+    { to: '/student/notifications', label: 'Notifications', icon: Bell },
+    { to: '/profile', label: 'My Profile', icon: UserRound },
+  ]
+
+  const maintenanceNavigation = [
+    { to: '/maintenance/overview', label: 'Dashboard Overview', icon: LayoutDashboard },
+    { to: '/maintenance/assigned', label: 'My Assigned Tasks', icon: ClipboardCheck },
+    { to: '/maintenance/requests', label: 'Maintenance Requests', icon: Wrench },
+    { to: '/maintenance/report', label: 'New Maintenance Report', icon: PackageSearch },
+    { to: '/maintenance/progress', label: 'In Progress', icon: Wrench },
+    { to: '/maintenance/completed', label: 'Completed Tasks', icon: ClipboardCheck },
+    { to: '/maintenance/history', label: 'Resource Repair History', icon: Wrench },
+    { to: '/maintenance/schedule', label: 'Maintenance Schedule', icon: CalendarDays },
+    { to: '/maintenance/notifications', label: 'Notifications', icon: Bell },
+    { to: '/profile', label: 'Profile', icon: UserRound },
+  ]
+
+  const securityNavigation = [
+    { to: '/security/overview', label: 'Dashboard Overview', icon: LayoutDashboard },
+    { to: '/security/today', label: 'Today’s Reservations', icon: CalendarDays },
+    { to: '/security/verification', label: 'Reservation Verification', icon: ShieldCheck },
+    { to: '/security/rooms', label: 'Room Access Overview', icon: Building2 },
+    { to: '/security/logs', label: 'Facility Access Logs', icon: ClipboardCheck },
+    { to: '/security/checkin', label: 'Check-In Management', icon: CalendarDays },
+    { to: '/security/checkout', label: 'Check-Out Management', icon: CalendarDays },
+    { to: '/security/incidents', label: 'Incident Reports', icon: Wrench },
+    { to: '/security/notifications', label: 'Security Notifications', icon: Bell },
+    { to: '/profile', label: 'Profile', icon: UserRound },
+  ]
+
+  const navigation = user.role === 'super_admin' ? superAdminNavigation : user.role === 'department_head' ? departmentHeadNavigation : user.role === 'resource_manager' ? resourceManagerNavigation : user.role === 'student' ? studentNavigation : user.role === 'maintenance_technician' ? maintenanceNavigation : user.role === 'security_officer' ? securityNavigation : [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
     { to: '/structure/explorer', label: 'Campus structure', icon: Building2 },
     ...(['campus_admin', 'resource_manager'].includes(user.role)

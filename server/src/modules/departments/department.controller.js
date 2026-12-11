@@ -2,7 +2,7 @@ const { sendSuccess } = require('../../utils/responseHandler');
 const service = require('./department.service');
 
 async function listPublic(req, res) {
-  const departments = await service.listPublicDepartments();
+  const departments = await service.listPublicDepartments(req.query.campusId);
   return sendSuccess(res, 200, { departments }, 'Departments loaded');
 }
 

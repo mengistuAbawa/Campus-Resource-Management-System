@@ -24,6 +24,16 @@ async function register(req, res) {
   return sendSuccess(res, 201, { user }, 'Registration submitted for approval');
 }
 
+async function registrationOptions(req, res) {
+  const options = await authService.getRegistrationOptions();
+  return sendSuccess(res, 200, options, 'Registration options loaded');
+}
+
+async function registrationStatus(req, res) {
+  const status = await authService.getRegistrationStatus(req.query.email);
+  return sendSuccess(res, 200, { registration: status }, 'Registration status loaded');
+}
+
 async function login(req, res) {
   const session = await authService.login(req.body.email, req.body.password);
   res.cookie('crms_refresh', session.refreshToken, refreshCookieOptions);
@@ -57,4 +67,4 @@ async function resetPassword(req, res) {
   return sendSuccess(res, 200, null, 'Password reset successfully; please sign in again');
 }
 
-module.exports = { register, login, refresh, logout, me, forgotPassword, resetPassword };
+module.exports = { register, registrationOptions, registrationStatus, login, refresh, logout, me, forgotPassword, resetPassword };

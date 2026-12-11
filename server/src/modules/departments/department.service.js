@@ -71,10 +71,17 @@ async function listDepartments(user, query) {
   });
 }
 
-async function listPublicDepartments() {
+async function listPublicDepartments(campusId) {
+  const values = [];
+  const conditions = ['is_active = true'];
+  if (campusId) {
+    values.push(campusId);
+    conditions.push(`campus_id = $1`);
+  }
   const result = await pool.query(
     `SELECT id, name, code, campus_id AS "campusId"
-     FROM departments WHERE is_active = true ORDER BY name`,
+     FROM departments WHERE ${conditions.join(' AND ')} ORDER BY name`,
+    values,
   );
   return result.rows;
 }

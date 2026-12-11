@@ -51,6 +51,8 @@ const buildingFields = (partial = false) => {
     body('latitude').optional({ nullable: true }).isFloat({ min: -90, max: 90 }).toFloat(),
     body('longitude').optional({ nullable: true }).isFloat({ min: -180, max: 180 }).toFloat(),
     body('totalFloors').optional().isInt({ min: 1, max: 200 }).toInt(),
+    body('imageUrl').optional({ nullable: true, checkFalsy: true }).isURL({ protocols: ['http', 'https'], require_protocol: true }).isLength({ max: 500 }),
+    body('imageAlt').optional({ nullable: true, checkFalsy: true }).isLength({ max: 200 }),
     body('status').optional().isIn(['ACTIVE', 'INACTIVE']),
   ];
   return partial ? fields.map((field) => field.optional()) : fields;

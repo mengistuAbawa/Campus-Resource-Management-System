@@ -9,6 +9,7 @@ const router = Router();
 const adminsOnly = [authMiddleware, requireRoles('super_admin', 'campus_admin')];
 
 router.get('/pending', adminsOnly, controller.listPending);
+router.get('/history', adminsOnly, controller.listHistory);
 router.patch(
   '/:id/approve',
   adminsOnly,

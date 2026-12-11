@@ -17,6 +17,18 @@ const registrationRules = [
   ...passwordRules,
   body('confirmPassword').custom((value, { req }) => value === req.body.password).withMessage('Passwords do not match'),
   body('departmentId').optional({ checkFalsy: true }).isUUID().withMessage('Select a valid department'),
+  body('campusId').optional({ checkFalsy: true }).isUUID().withMessage('Select a valid campus'),
+  body('roleSpecific').optional().isObject().withMessage('Role-specific information is invalid'),
+  body('role').optional().isIn([
+    'super_admin',
+    'campus_admin',
+    'department_head',
+    'resource_manager',
+    'lecturer',
+    'student',
+    'maintenance_technician',
+    'security_officer',
+  ]).withMessage('Select a valid account type'),
 ];
 
 const loginRules = [

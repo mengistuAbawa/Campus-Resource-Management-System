@@ -369,7 +369,9 @@ async function listAssignments(user, query) {
             ra.assigned_user_id AS "assignedUserId", u.full_name AS "assignedUserName",
             ra.department_id AS "departmentId", d.name AS "departmentName",
             ra.assignment_date AS "assignmentDate", ra.expected_return_date AS "expectedReturnDate",
-            ra.actual_return_date AS "actualReturnDate", ra.status, ra.purpose, ra.notes
+            ra.actual_return_date AS "actualReturnDate", ra.status, ra.purpose, ra.notes,
+            CASE WHEN ra.status='ACTIVE' AND ra.expected_return_date IS NOT NULL
+                 AND ra.expected_return_date < now() THEN true ELSE false END AS "isOverdue"
      FROM resource_assignments ra
      JOIN resources r ON r.id=ra.resource_id
      LEFT JOIN users u ON u.id=ra.assigned_user_id
@@ -444,6 +446,7 @@ async function createMovement(fields, user) {
       toFloorId = location.rows[0].floorId;
     }
     const toDepartmentId = fields.departmentId || before.departmentId;
+    assertScope(user, toCampusId, toDepartmentId);
     const result = await client.query(
       `INSERT INTO resource_movements (
         resource_id, from_campus_id, to_campus_id, from_building_id, to_building_id,
@@ -503,7 +506,10 @@ async function listInventoryStock(user, query) {
             rc.name AS "categoryName", COALESCE(s.quantity_on_hand,0) AS "quantityOnHand",
             COALESCE(s.quantity_reserved,0) AS "quantityReserved",
             COALESCE(s.quantity_on_hand,0)-COALESCE(s.quantity_reserved,0) AS "quantityAvailable",
-            COALESCE(s.unit,'units') AS unit
+            COALESCE(s.unit,'units') AS unit,
+            COALESCE(s.minimum_stock_level,0) AS "minimumStockLevel",
+            CASE WHEN COALESCE(s.quantity_on_hand,0)-COALESCE(s.quantity_reserved,0)
+                 <= COALESCE(s.minimum_stock_level,0) THEN true ELSE false END AS "isLowStock"
      FROM resources r
      JOIN resource_categories rc ON rc.id=r.category_id
      LEFT JOIN inventory_stock s ON s.resource_id=r.id
@@ -578,6 +584,48 @@ async function listInventoryTransactions(user, query) {
   return { rows: result.rows, pagination: { page, limit, total: count.rows[0].total, pages: Math.ceil(count.rows[0].total / limit) } };
 }
 
+async function updateMinimumStock(resourceId, minimumStockLevel, user) {
+  const quantity = Number(minimumStockLevel);
+  if (!Number.isFinite(quantity) || quantity < 0) {
+    throw new HttpError(400, 'INVALID_MINIMUM_STOCK', 'Minimum stock level must be zero or greater');
+  }
+  const stock = await pool.query(
+    `SELECT s.resource_id, r.campus_id AS "campusId", r.department_id AS "departmentId"
+     FROM inventory_stock s JOIN resources r ON r.id=s.resource_id
+     WHERE s.resource_id=$1`,
+    [resourceId],
+  );
+  if (!stock.rowCount) throw new HttpError(404, 'INVENTORY_NOT_FOUND', 'No consumable inventory record exists for this resource');
+  assertScope(user, stock.rows[0].campusId, stock.rows[0].departmentId);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `UPDATE inventory_stock SET minimum_stock_level=$1, updated_at=now() WHERE resource_id=$2`,
+      [quantity, resourceId],
+    );
+    await writeAudit(client, {
+      actorId: user.id,
+      action: 'INVENTORY_MINIMUM_STOCK_UPDATED',
+      entityType: 'inventory_stock',
+      entityId: resourceId,
+      metadata: { minimumStockLevel: quantity },
+    });
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  return listInventoryStock(user, {});
+}
+
+async function lowStock(user) {
+  const inventory = await listInventoryStock(user, {});
+  return inventory.rows.filter((item) => item.isLowStock);
+}
+
 async function dashboard(user) {
   const values = [];
   const conditions = [];
@@ -598,17 +646,34 @@ async function dashboard(user) {
     values,
   );
   const monthlyWhere = `${where ? `${where} AND` : 'WHERE'} r.created_at >= now()-interval '12 months'`;
-  const [category, status, campus, department, condition, monthly] = await Promise.all([
+  const [category, status, campus, department, condition, monthly, lowStockResult, overdueResult] = await Promise.all([
     pool.query(`SELECT rc.name, COUNT(*)::int AS count FROM resources r JOIN resource_categories rc ON rc.id=r.category_id ${where} GROUP BY rc.name ORDER BY count DESC`, values),
     pool.query(`SELECT r.status AS name, COUNT(*)::int AS count FROM resources r ${where} GROUP BY r.status`, values),
     pool.query(`SELECT c.name, COUNT(*)::int AS count FROM resources r JOIN campuses c ON c.id=r.campus_id ${where} GROUP BY c.name`, values),
     pool.query(`SELECT COALESCE(d.name,'Unassigned') AS name, COUNT(*)::int AS count FROM resources r LEFT JOIN departments d ON d.id=r.department_id ${where} GROUP BY d.name`, values),
     pool.query(`SELECT r.condition AS name, COUNT(*)::int AS count FROM resources r ${where} GROUP BY r.condition`, values),
     pool.query(`SELECT to_char(r.created_at,'Mon') AS name, COUNT(*)::int AS count FROM resources r ${monthlyWhere} GROUP BY 1 ORDER BY MIN(r.created_at)`, values),
+    pool.query(
+      `SELECT COUNT(*)::int AS "lowStockAlerts"
+       FROM inventory_stock s JOIN resources r ON r.id=s.resource_id
+       ${conditions.length ? `${where} AND` : 'WHERE'}
+       COALESCE(s.quantity_on_hand,0)-COALESCE(s.quantity_reserved,0) <= COALESCE(s.minimum_stock_level,0)`,
+      values,
+    ),
+    pool.query(
+      `SELECT COUNT(*)::int AS "overdueReturns"
+       FROM resource_assignments ra JOIN resources r ON r.id=ra.resource_id
+       ${conditions.length ? `${where} AND` : 'WHERE'}
+       ra.status='ACTIVE' AND ra.expected_return_date IS NOT NULL
+       AND ra.expected_return_date < now()`,
+      values,
+    ),
   ]);
   const summary = total.rows[0];
   return {
     ...summary,
+    lowStockAlerts: lowStockResult.rows[0].lowStockAlerts,
+    overdueReturns: overdueResult.rows[0].overdueReturns,
     resourcesByCategory: category.rows,
     resourcesByStatus: status.rows,
     resourcesByCampus: campus.rows,
@@ -662,6 +727,13 @@ async function getAssignment(id, user) {
 }
 
 async function deleteImage(id, user) {
+  const existing = await pool.query(
+    `SELECT ri.id, ri.resource_id AS "resourceId", r.campus_id AS "campusId", r.department_id AS "departmentId"
+     FROM resource_images ri JOIN resources r ON r.id=ri.resource_id WHERE ri.id=$1`,
+    [id],
+  );
+  if (!existing.rowCount) throw new HttpError(404, 'IMAGE_NOT_FOUND', 'Resource image not found');
+  assertScope(user, existing.rows[0].campusId, existing.rows[0].departmentId);
   const result = await pool.query(`DELETE FROM resource_images WHERE id=$1 RETURNING id, resource_id AS "resourceId"`, [id]);
   if (!result.rowCount) throw new HttpError(404, 'IMAGE_NOT_FOUND', 'Resource image not found');
   await writeAudit(pool, { actorId: user.id, action: 'RESOURCE_IMAGE_DELETED', entityType: 'resource_image', entityId: id, metadata: result.rows[0] });
@@ -669,6 +741,7 @@ async function deleteImage(id, user) {
 }
 
 async function createImage(resourceId, body, user) {
+  await getResource(resourceId, user);
   const result = await pool.query(
     `INSERT INTO resource_images (resource_id, file_name, file_path, mime_type, file_size, is_primary)
      VALUES ($1,$2,$3,$4,$5,$6)
@@ -684,6 +757,6 @@ module.exports = {
   listResources, getResource, createResource, updateResource, updateResourceStatus, deleteResource,
   createAssignment, listAssignments, returnAssignment, updateAssignment, getAssignment,
   createMovement, listMovements,
-  listInventoryStock, createInventoryTransaction, listInventoryTransactions,
+  listInventoryStock, createInventoryTransaction, listInventoryTransactions, updateMinimumStock, lowStock,
   dashboard, createImage, deleteImage,
 };

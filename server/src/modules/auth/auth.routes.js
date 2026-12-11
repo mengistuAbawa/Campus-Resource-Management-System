@@ -17,6 +17,8 @@ const {
 
 const router = Router();
 
+router.get('/registration-options', controller.registrationOptions);
+router.get('/registration-status', controller.registrationStatus);
 router.post('/register', authRateLimit, registrationRules, validateRequest, controller.register);
 router.post('/login', authRateLimit, loginRules, validateRequest, controller.login);
 router.post('/logout', verifyRequestOrigin, controller.logout);

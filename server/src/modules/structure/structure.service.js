@@ -8,7 +8,8 @@ const campusColumns = `c.id, c.name, c.campus_code AS "campusCode", c.descriptio
 const buildingColumns = `b.id, b.campus_id AS "campusId", b.department_id AS "departmentId",
   b.building_name AS "buildingName", b.building_code AS "buildingCode", b.description,
   b.building_type AS "buildingType", b.address, b.latitude, b.longitude,
-  b.total_floors AS "totalFloors", b.status, c.name AS "campusName",
+  b.total_floors AS "totalFloors", b.image_url AS "imageUrl", b.image_alt AS "imageAlt",
+  b.status, c.name AS "campusName",
   d.name AS "departmentName", b.created_at AS "createdAt", b.updated_at AS "updatedAt"`;
 const floorColumns = `f.id, f.building_id AS "buildingId", f.floor_number AS "floorNumber",
   f.floor_name AS "floorName", f.description, f.status, b.building_name AS "buildingName",
@@ -293,11 +294,12 @@ async function createBuilding(fields, user) {
     const result = await client.query(
       `INSERT INTO buildings
         (campus_id, department_id, building_name, building_code, description, building_type,
-         address, latitude, longitude, total_floors, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+         address, latitude, longitude, total_floors, image_url, image_alt, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
       [campus.id, fields.departmentId || null, fields.buildingName.trim(), fields.buildingCode.trim(),
         fields.description || null, fields.buildingType || 'other', fields.address || null,
-        fields.latitude ?? null, fields.longitude ?? null, fields.totalFloors || 1, fields.status || 'ACTIVE'],
+        fields.latitude ?? null, fields.longitude ?? null, fields.totalFloors || 1,
+        fields.imageUrl || null, fields.imageAlt || null, fields.status || 'ACTIVE'],
     );
     await writeAudit(client, { actorId: user.id, action: 'building.created', entityType: 'building', entityId: result.rows[0].id });
     return findBuilding(result.rows[0].id, client);
@@ -309,7 +311,8 @@ async function updateBuilding(id, fields, user, statusOnly = false) {
     const current = await getBuilding(id, user, client);
     const map = { campusId: 'campus_id', departmentId: 'department_id', buildingName: 'building_name',
       buildingCode: 'building_code', description: 'description', buildingType: 'building_type', address: 'address',
-      latitude: 'latitude', longitude: 'longitude', totalFloors: 'total_floors', status: 'status' };
+      latitude: 'latitude', longitude: 'longitude', totalFloors: 'total_floors',
+      imageUrl: 'image_url', imageAlt: 'image_alt', status: 'status' };
     const entries = Object.entries(fields).filter(([key]) => map[key] && (!statusOnly || key === 'status'));
     if (!entries.length) return current;
     const nextCampusId = fields.campusId || current.campusId;

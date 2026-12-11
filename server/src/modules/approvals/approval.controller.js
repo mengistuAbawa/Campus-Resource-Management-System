@@ -2,7 +2,7 @@ const approvalService = require('./approval.service');
 const { sendSuccess } = require('../../utils/responseHandler');
 
 async function listPending(req, res) {
-  const approvals = await approvalService.listPending();
+  const approvals = await approvalService.listPending(req.user);
   return sendSuccess(res, 200, { approvals }, 'Pending approvals loaded');
 }
 
@@ -16,4 +16,9 @@ async function reject(req, res) {
   return sendSuccess(res, 200, result, 'Account rejected');
 }
 
-module.exports = { listPending, approve, reject };
+async function listHistory(req, res) {
+  const history = await approvalService.listHistory(req.user);
+  return sendSuccess(res, 200, { history }, 'Approval history loaded');
+}
+
+module.exports = { listPending, listHistory, approve, reject };

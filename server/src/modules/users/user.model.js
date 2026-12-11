@@ -5,6 +5,13 @@ const publicColumns = `
   u.campus_id AS "campusId", c.name AS "campusName",
   u.department_id AS "departmentId", d.name AS department,
   u.account_status AS "accountStatus", u.profile,
+  sp.student_id AS "studentId", sp.faculty, sp.program, sp.study_level AS "studyLevel",
+  sp.academic_year AS "academicYear", sp.semester,
+  ep.employee_id AS "employeeId", ep.academic_position AS "academicPosition",
+  ep.specialization, ep.qualification, ep.office_number AS "officeNumber",
+  ep.technical_specialization AS "technicalSpecialization",
+  ep.years_of_experience AS "yearsOfExperience", ep.security_unit AS "securityUnit",
+  ep.shift_preference AS "shiftPreference", ep.supervisor,
   r.code AS role, r.name AS "roleName",
   u.created_at AS "createdAt", u.updated_at AS "updatedAt"`;
 
@@ -15,6 +22,10 @@ async function findById(id, db = pool) {
      JOIN roles r ON r.id = u.role_id
      LEFT JOIN campuses c ON c.id = u.campus_id
      LEFT JOIN departments d ON d.id = u.department_id
+     LEFT JOIN student_profiles sp ON sp.user_id=u.id
+     LEFT JOIN employee_profiles ep ON ep.user_id=u.id
+     LEFT JOIN student_profiles sp ON sp.user_id=u.id
+     LEFT JOIN employee_profiles ep ON ep.user_id=u.id
      WHERE u.id = $1`,
     [id],
   );

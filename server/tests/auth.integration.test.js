@@ -8,6 +8,8 @@ integration('authentication and approval API (requires an isolated CRMS_TEST_DAT
   let hashToken;
   let admin;
   let email;
+  let campusId;
+  let departmentId;
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const password = 'CampusPassword123!';
 
@@ -31,6 +33,12 @@ integration('authentication and approval API (requires an isolated CRMS_TEST_DAT
       ['CRMS Integration Admin', `admin-${suffix}@example.test`, adminHash, role.rows[0].id],
     );
     admin = { id: adminResult.rows[0].id, role: 'super_admin' };
+    const campus = await pool.query("SELECT id FROM campuses WHERE campus_code='INU' LIMIT 1");
+    campusId = campus.rows[0]?.id || null;
+    if (campusId) {
+      const department = await pool.query('SELECT id FROM departments WHERE campus_id=$1 ORDER BY name LIMIT 1', [campusId]);
+      departmentId = department.rows[0]?.id || null;
+    }
     email = `student-${suffix}@example.test`;
   });
 
@@ -41,6 +49,21 @@ integration('authentication and approval API (requires an isolated CRMS_TEST_DAT
     }
   });
 
+  test('rejects public restricted role registration', async () => {
+    const restricted = await require('supertest')(app).post('/api/v1/auth/register').send({
+      fullName: 'Restricted Role Request',
+      email: `restricted-${suffix}@example.test`,
+      phone: '+12025550198',
+      password,
+      confirmPassword: password,
+      role: 'super_admin',
+      campusId,
+      departmentId,
+      roleSpecific: { employeeId: `SA-${suffix}` },
+    });
+    expect(restricted.status).toBe(400);
+  });
+
   test('registers a pending student, prevents duplicates, and rejects pending login', async () => {
     const registration = {
       fullName: 'Campus Test Student',
@@ -48,7 +71,17 @@ integration('authentication and approval API (requires an isolated CRMS_TEST_DAT
       phone: '+12025550199',
       password,
       confirmPassword: password,
-      role: 'super_admin',
+      role: 'student',
+      campusId,
+      departmentId,
+      roleSpecific: {
+        studentId: `ST-${suffix}`,
+        faculty: 'Faculty of Technology',
+        program: 'Computer Science',
+        studyLevel: 'Bachelor',
+        academicYear: 'Year 2',
+        semester: 'Semester 1',
+      },
     };
     const created = await require('supertest')(app).post('/api/v1/auth/register').send(registration);
     expect(created.status).toBe(201);
@@ -124,6 +157,15 @@ integration('authentication and approval API (requires an isolated CRMS_TEST_DAT
       email: rejectedEmail,
       password,
       confirmPassword: password,
+      role: 'student',
+      campusId,
+      departmentId,
+      roleSpecific: {
+        studentId: `RJ-${suffix}`,
+        program: 'Information Systems',
+        studyLevel: 'Bachelor',
+        academicYear: 'Year 1',
+      },
     });
     const pending = await pool.query(
       "SELECT id FROM account_approvals WHERE user_id = (SELECT id FROM users WHERE email = $1) AND decision = 'PENDING'",

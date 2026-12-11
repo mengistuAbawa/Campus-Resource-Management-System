@@ -43,7 +43,7 @@ const entityConfig = {
     label: 'Buildings',
     singular: 'building',
     collection: 'buildings',
-    columns: ['buildingName', 'buildingCode', 'campusName', 'buildingType', 'totalFloors', 'status'],
+    columns: ['buildingName', 'buildingCode', 'campusName', 'buildingType', 'totalFloors', 'imageUrl', 'status'],
     fields: [
       { name: 'buildingName', label: 'Building name', required: true },
       { name: 'buildingCode', label: 'Building code', required: true },
@@ -54,6 +54,8 @@ const entityConfig = {
       { name: 'latitude', label: 'Latitude', type: 'number' },
       { name: 'longitude', label: 'Longitude', type: 'number' },
       { name: 'totalFloors', label: 'Total floors', type: 'number' },
+      { name: 'imageUrl', label: 'Building image URL', type: 'url' },
+      { name: 'imageAlt', label: 'Building image description' },
       { name: 'description', label: 'Description', type: 'textarea' },
       { name: 'status', label: 'Status', type: 'select', options: ['ACTIVE', 'INACTIVE'] },
     ],
