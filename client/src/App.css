@@ -175,6 +175,46 @@
 .quick-links > div small { color: #8e99aa; font-size: 12px; }
 .stat-icon.red { background: #fbeaec; color: #ad4c56; }
 .stat-icon.gray { background: #edf0f4; color: #718096; }
+.permission-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px;
+}
+.permission-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 58px;
+  padding: 12px;
+  border: 1px solid #e5eaf1;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+.permission-option input { margin-top: 3px; }
+.permission-option strong, .permission-option small { display: block; }
+.permission-option strong { color: #425169; font-size: 13px; }
+.permission-option small { margin-top: 3px; color: #8b96a7; font-size: 11px; }
+.resource-role-button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 12px 18px;
+  border: 0;
+  border-bottom: 1px solid #edf0f4;
+  background: transparent;
+  color: #425169;
+  text-align: left;
+}
+.resource-role-button:hover { background: #f8fafc; }
+.resource-role-button strong { font-size: 14px; }
+.resource-role-button small { color: #8b96a7; font-size: 11px; }
+.super-admin-charts { margin-top: 18px; }
+.super-admin-approvals { margin-top: 18px; }
+
+@media (max-width: 680px) {
+  .permission-grid { grid-template-columns: 1fr; }
+}
 .coming-note { margin: 0 19px 18px; padding: 10px; border-radius: 6px; background: #f7f8fb; color: #8994a4; font-size: 9px; }
 .loading-screen { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 190px; color: #8491a4; font-size: 11px; }
 .loading-spinner { width: 17px; height: 17px; border: 2px solid #dbe3ec; border-top-color: #4671a0; border-radius: 50%; animation: spin .75s linear infinite; }

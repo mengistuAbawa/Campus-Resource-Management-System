@@ -16,7 +16,6 @@ export default function AuditLogsPage() {
 
   useEffect(() => {
     let active = true
-    setLoading(true)
     api.get('/audit-logs', { params: { page: pagination.page, limit: 25, search: search || undefined, action: action || undefined } })
       .then(({ data }) => {
         if (active) {

@@ -110,7 +110,7 @@ async function listAuditLogs(query) {
     conditions.push(`(u.full_name ILIKE $${values.length} OR al.action ILIKE $${values.length} OR al.entity_type ILIKE $${values.length})`);
   }
   if (query.action) {
-    values.push(query.action);
+    values.push(`%${query.action}%`);
     conditions.push(`al.action ILIKE $${values.length}`);
   }
   if (query.entityType) {

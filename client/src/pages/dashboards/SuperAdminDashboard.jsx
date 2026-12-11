@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { Building2, CalendarDays, ClipboardCheck, Package, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { toast } from 'react-toastify'
 import DashboardLayout from '../../components/layout/DashboardLayout'
@@ -24,7 +24,6 @@ export default function SuperAdminDashboard() {
 
   useEffect(() => {
     let active = true
-    setLoading(true)
     Promise.all([
       api.get('/dashboard/super-admin-overview'),
       api.get('/approvals/pending'),

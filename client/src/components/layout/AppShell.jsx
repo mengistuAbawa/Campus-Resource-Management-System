@@ -42,19 +42,34 @@ export default function AppShell() {
     }
   }
 
-  const navigation = [
+  const superAdminNavigation = [
+    { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+    { to: '/structure/manage', label: 'Campus Management', icon: Building2 },
+    { to: '/admin/users', label: 'User Management', icon: Users },
+    { to: '/admin/roles', label: 'Role and Permission Management', icon: ShieldCheck },
+    { to: '/admin/approvals', label: 'Account Approvals', icon: ClipboardCheck },
+    { to: '/resources', label: 'System-wide Resources', icon: Package },
+    { to: '/admin/bookings', label: 'Booking Overview', icon: CalendarDays },
+    { to: '/admin/maintenance', label: 'Maintenance Overview', icon: Wrench },
+    { to: '/admin/reports', label: 'Reports and Analytics', icon: ChartNoAxesCombined },
+    { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
+    { to: '/admin/settings', label: 'System Settings', icon: Settings },
+    { to: '/profile', label: 'Profile', icon: UserRound },
+  ]
+
+  const navigation = user.role === 'super_admin' ? superAdminNavigation : [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
     { to: '/structure/explorer', label: 'Campus structure', icon: Building2 },
-    ...(['super_admin', 'campus_admin', 'resource_manager'].includes(user.role)
+    ...(['campus_admin', 'resource_manager'].includes(user.role)
       ? [{ to: '/structure/manage', label: 'Structure management', icon: Building2 }]
       : []),
-    ...(['super_admin', 'campus_admin', 'resource_manager', 'department_head', 'lecturer', 'student', 'maintenance_technician', 'security_officer'].includes(user.role)
+    ...(['campus_admin', 'resource_manager', 'department_head', 'lecturer', 'student', 'maintenance_technician', 'security_officer'].includes(user.role)
       ? [{ to: '/resources/dashboard', label: 'Resource dashboard', icon: PackageSearch }]
       : []),
-    ...(['super_admin', 'campus_admin', 'resource_manager', 'department_head', 'lecturer', 'student', 'maintenance_technician', 'security_officer'].includes(user.role)
+    ...(['campus_admin', 'resource_manager', 'department_head', 'lecturer', 'student', 'maintenance_technician', 'security_officer'].includes(user.role)
       ? [{ to: '/resources', label: 'All resources', icon: Package }]
       : []),
-    ...(['super_admin', 'campus_admin', 'resource_manager', 'department_head'].includes(user.role)
+    ...(['campus_admin', 'resource_manager', 'department_head'].includes(user.role)
       ? [
           { to: '/resource-categories', label: 'Resource categories', icon: Building2 },
           { to: '/resources/assignments', label: 'Assignments', icon: ClipboardCheck },
