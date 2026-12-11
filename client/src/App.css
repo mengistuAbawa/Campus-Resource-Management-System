@@ -164,6 +164,17 @@
 .quick-links a strong { color: #48566e; font-size: 10px; }
 .quick-links a small { margin-top: 3px; color: #9aa4b2; font-size: 9px; }
 .quick-links a:hover strong { color: #285586; }
+.quick-links > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 5px;
+  border-bottom: 1px solid #f0f2f6;
+}
+.quick-links > div:last-child { border-bottom: 0; }
+.quick-links > div strong { color: #48566e; font-size: 14px; }
+.quick-links > div small { color: #8e99aa; font-size: 12px; }
+.stat-icon.red { background: #fbeaec; color: #ad4c56; }
+.stat-icon.gray { background: #edf0f4; color: #718096; }
 .coming-note { margin: 0 19px 18px; padding: 10px; border-radius: 6px; background: #f7f8fb; color: #8994a4; font-size: 9px; }
 .loading-screen { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 190px; color: #8491a4; font-size: 11px; }
 .loading-spinner { width: 17px; height: 17px; border: 2px solid #dbe3ec; border-top-color: #4671a0; border-radius: 50%; animation: spin .75s linear infinite; }

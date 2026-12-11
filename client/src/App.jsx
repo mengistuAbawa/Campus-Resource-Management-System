@@ -20,6 +20,16 @@ const UsersPage = lazy(() => import('./pages/admin/UsersPage'))
 const ProfilePage = lazy(() => import('./pages/profile/ProfilePage'))
 const CampusStructureExplorerPage = lazy(() => import('./pages/structure/CampusStructureExplorerPage'))
 const StructureManagementPage = lazy(() => import('./pages/structure/StructureManagementPage'))
+const ResourceDashboardPage = lazy(() => import('./pages/resources/ResourceDashboardPage'))
+const ResourcesPage = lazy(() => import('./pages/resources/ResourcesPage'))
+const ResourceCategoriesPage = lazy(() => import('./pages/resources/ResourceCategoriesPage'))
+const ResourceAssignmentsPage = lazy(() => import('./pages/resources/ResourceAssignmentsPage'))
+const InventoryPage = lazy(() => import('./pages/resources/InventoryPage'))
+const AuditLogsPage = lazy(() => import('./pages/admin/AuditLogsPage'))
+const RolesPermissionsPage = lazy(() => import('./pages/admin/RolesPermissionsPage'))
+const SuperAdminReportsPage = lazy(() => import('./pages/admin/SuperAdminReportsPage'))
+const SuperAdminOperationsPage = lazy(() => import('./pages/admin/SuperAdminOperationsPage'))
+const SystemSettingsPage = lazy(() => import('./pages/admin/SystemSettingsPage'))
 
 const roles = [
   'super_admin',
@@ -33,6 +43,7 @@ const roles = [
 ]
 const adminRoles = ['super_admin', 'campus_admin']
 const structureManagerRoles = [...adminRoles, 'resource_manager']
+const resourceManagerRoles = [...adminRoles, 'resource_manager', 'department_head']
 
 function HomeRedirect() {
   const { user, loading } = useAuth()
@@ -88,6 +99,17 @@ function WorkspaceRoutes() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/structure/explorer" element={<CampusStructureExplorerPage />} />
           <Route path="/structure/manage" element={<RoleProtectedRoute roles={structureManagerRoles}><StructureManagementPage /></RoleProtectedRoute>} />
+          <Route path="/resources/dashboard" element={<ResourceDashboardPage />} />
+          <Route path="/resources" element={<ResourcesPage />} />
+          <Route path="/resource-categories" element={<RoleProtectedRoute roles={resourceManagerRoles}><ResourceCategoriesPage /></RoleProtectedRoute>} />
+          <Route path="/resources/assignments" element={<RoleProtectedRoute roles={resourceManagerRoles}><ResourceAssignmentsPage /></RoleProtectedRoute>} />
+          <Route path="/inventory" element={<RoleProtectedRoute roles={resourceManagerRoles}><InventoryPage /></RoleProtectedRoute>} />
+          <Route path="/admin/roles" element={<RoleProtectedRoute roles={['super_admin']}><RolesPermissionsPage /></RoleProtectedRoute>} />
+          <Route path="/admin/audit-logs" element={<RoleProtectedRoute roles={['super_admin']}><AuditLogsPage /></RoleProtectedRoute>} />
+          <Route path="/admin/reports" element={<RoleProtectedRoute roles={['super_admin']}><SuperAdminReportsPage /></RoleProtectedRoute>} />
+          <Route path="/admin/bookings" element={<RoleProtectedRoute roles={['super_admin']}><SuperAdminOperationsPage mode="booking" /></RoleProtectedRoute>} />
+          <Route path="/admin/maintenance" element={<RoleProtectedRoute roles={['super_admin']}><SuperAdminOperationsPage mode="maintenance" /></RoleProtectedRoute>} />
+          <Route path="/admin/settings" element={<RoleProtectedRoute roles={['super_admin']}><SystemSettingsPage /></RoleProtectedRoute>} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
