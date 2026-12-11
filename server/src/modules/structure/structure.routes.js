@@ -74,7 +74,7 @@ const roomFields = (partial = false, includeFloorId = true) => {
     body('roomName').optional({ nullable: true }).isString().isLength({ max: 150 }),
     body('roomType').optional().isIn(['classroom', 'laboratory', 'office', 'meeting_room', 'conference_room', 'library', 'storage', 'auditorium', 'other']),
     body('capacity').optional({ nullable: true }).isInt({ min: 1, max: 100000 }).toInt(),
-    body('area').optional({ nullable: true }).isFloat({ gt: 0, max: 10000000 }).toFloat(),
+    body('area').optional({ nullable: true }).isFloat({ min: 0.01, max: 10000000 }).toFloat(),
     body('description').optional({ nullable: true }).isString().isLength({ max: 2000 }),
     body('availabilityStatus').optional().isIn(['AVAILABLE', 'UNAVAILABLE', 'MAINTENANCE', 'RESERVED']),
     body('status').optional().isIn(['ACTIVE', 'INACTIVE']),

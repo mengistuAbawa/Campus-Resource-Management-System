@@ -126,24 +126,21 @@ export default function StructureManagementPage() {
   const entities = useMemo(() => isAdministrator
     ? ['campuses', 'departments', 'buildings', 'floors', 'rooms']
     : ['rooms'], [isAdministrator])
-  const [entity, setEntity] = useState(entities[0])
+  const [selectedEntity, setEntity] = useState(entities[0])
+  const entity = entities.includes(selectedEntity) ? selectedEntity : entities[0]
   const [rows, setRows] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 })
   const [searchText, setSearchText] = useState('')
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState({ campusId: '', buildingId: '', floorId: '', departmentId: '', roomType: '', availabilityStatus: '', status: '' })
   const [sortBy, setSortBy] = useState('name')
-  const [options, setOptions] = useState({ campuses: [], departments: [], buildings: [], floors: [], departmentHeads: [] })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [options, setOptions] = useState({ campuses: [], departments: [], buildings: [], floors: [], floorsBuildingId: '', departmentHeads: [] })
+  const [loadedRequestKey, setLoadedRequestKey] = useState('')
+  const [requestError, setRequestError] = useState({ key: '', message: '' })
   const [editing, setEditing] = useState(null)
   const [draft, setDraft] = useState({})
   const [saving, setSaving] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    if (!entities.includes(entity)) setEntity(entities[0])
-  }, [entities, entity])
 
   useEffect(() => {
     let active = true
@@ -169,17 +166,20 @@ export default function StructureManagementPage() {
 
   useEffect(() => {
     const buildingId = entity === 'floors' ? filters.buildingId : (entity === 'rooms' ? draft.buildingId || filters.buildingId : '')
-    if (!buildingId) {
-      setOptions((current) => ({ ...current, floors: [] }))
-      return undefined
-    }
+    if (!buildingId) return undefined
     let active = true
     api.get(`/buildings/${buildingId}/floors`, { params: { limit: 100 } })
-      .then(({ data }) => { if (active) setOptions((current) => ({ ...current, floors: data.data.floors })) })
+      .then(({ data }) => {
+        if (active) setOptions((current) => ({ ...current, floors: data.data.floors, floorsBuildingId: buildingId }))
+      })
       .catch((requestError) => { if (active) toast.error(getErrorMessage(requestError, 'Floors could not be loaded.')) })
     return () => { active = false }
   }, [entity, filters.buildingId, draft.buildingId])
 
+  const hasListPath = entity !== 'floors' || Boolean(filters.buildingId)
+  const listRequestKey = JSON.stringify([entity, pagination.page, filters, search, sortBy, reloadKey])
+  const loading = hasListPath && loadedRequestKey !== listRequestKey
+  const error = requestError.key === listRequestKey ? requestError.message : ''
   useEffect(() => {
     let active = true
     const config = entityConfig[entity]
@@ -190,31 +190,23 @@ export default function StructureManagementPage() {
     })
     let path = collectionPath[entity]
     if (entity === 'floors') path = filters.buildingId ? `/buildings/${filters.buildingId}/floors` : ''
-    if (!path) {
-      setRows([])
-      setPagination({ page: 1, pages: 1, total: 0 })
-      setLoading(false)
-      return undefined
-    }
-    setLoading(true)
-    setError('')
+    if (!path) return undefined
     api.get(path, { params }).then(({ data }) => {
       if (active) {
         setRows(data.data[listKey[entity]])
         setPagination(data.data.pagination)
       }
     }).catch((requestError) => {
-      if (active) setError(getErrorMessage(requestError, `${config.label} could not be loaded.`))
-    }).finally(() => { if (active) setLoading(false) })
+      if (active) setRequestError({ key: listRequestKey, message: getErrorMessage(requestError, `${config.label} could not be loaded.`) })
+    }).finally(() => { if (active) setLoadedRequestKey(listRequestKey) })
     return () => { active = false }
-  }, [entity, pagination.page, filters, search, sortBy, reloadKey])
+  }, [entity, pagination.page, filters, search, sortBy, reloadKey, listRequestKey])
 
   function changeEntity(nextEntity) {
     setEntity(nextEntity)
     setSortBy(sortOptions[nextEntity][0][0])
     setPagination((current) => ({ ...current, page: 1 }))
     closeForm()
-    setError('')
   }
 
   function submitSearch(event) {
@@ -264,9 +256,15 @@ export default function StructureManagementPage() {
     if (field.options) return field.options.map((value) => ({ value, label: displayValue(value) }))
     if (field.source === 'campuses') return options.campuses.map((item) => ({ value: item.id, label: item.name }))
     if (field.source === 'departments') return options.departments.map((item) => ({ value: item.id, label: item.name }))
-    if (field.source === 'departmentHeads') return options.departmentHeads.map((item) => ({ value: item.id, label: item.fullName }))
+    if (field.source === 'departmentHeads') return options.departmentHeads
+      .filter((item) => !draft.campusId || !item.campusId || item.campusId === draft.campusId)
+      .map((item) => ({ value: item.id, label: item.fullName }))
     if (field.source === 'buildings') return options.buildings.map((item) => ({ value: item.id, label: `${item.buildingName} · ${item.campusName}` }))
-    if (field.source === 'floors') return options.floors.map((item) => ({ value: item.id, label: `${item.floorName || `Floor ${item.floorNumber}`} (${item.floorNumber})` }))
+    if (field.source === 'floors') {
+      const buildingId = draft.buildingId || filters.buildingId
+      return (options.floorsBuildingId === buildingId ? options.floors : [])
+        .map((item) => ({ value: item.id, label: `${item.floorName || `Floor ${item.floorNumber}`} (${item.floorNumber})` }))
+    }
     return []
   }
 
@@ -299,6 +297,7 @@ export default function StructureManagementPage() {
         await api.post(path, payload)
       }
       toast.success(`${entityConfig[entity].singular} ${editing ? 'updated' : 'created'}.`)
+      if (entity === 'floors' && !filters.buildingId) setFilter('buildingId', draft.buildingId)
       closeForm()
       setPagination((current) => ({ ...current, page: 1 }))
       setReloadKey((current) => current + 1)
@@ -342,6 +341,7 @@ export default function StructureManagementPage() {
 
   const config = entityConfig[entity]
   const canCreate = entity !== 'campuses' || user.role === 'super_admin'
+  const displayedPagination = hasListPath ? pagination : { page: 1, pages: 1, total: 0 }
 
   return (
     <>
@@ -360,7 +360,7 @@ export default function StructureManagementPage() {
           ))}
         </div>
         <div className="table-toolbar structure-toolbar">
-          <div className="table-title"><span className="table-title-icon"><Building2 size={18} /></span><div><h2>{config.label}</h2><p>{pagination.total || rows.length} records</p></div></div>
+          <div className="table-title"><span className="table-title-icon"><Building2 size={18} /></span><div><h2>{config.label}</h2><p>{hasListPath ? displayedPagination.total || rows.length : 0} records</p></div></div>
           <div className="structure-filters">
             {entity === 'floors' && <select className="filter-select" value={filters.buildingId} onChange={(event) => setFilter('buildingId', event.target.value)} aria-label="Filter floors by building"><option value="">Select a building</option>{options.buildings.map((item) => <option value={item.id} key={item.id}>{item.buildingName}</option>)}</select>}
             {entity === 'rooms' && <>
@@ -376,7 +376,9 @@ export default function StructureManagementPage() {
             <form className="search-box" onSubmit={submitSearch}><Search size={16} /><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={`Search ${config.label.toLowerCase()}`} aria-label={`Search ${config.label}`} /><button className="search-submit">Search</button></form>
           </div>
         </div>
-        {loading ? <LoadingSkeleton rows={5} columns={config.columns.length + 1} /> : error ? (
+        {!hasListPath ? (
+          <div className="empty-state table-empty"><span className="empty-icon"><Building2 size={20} /></span><strong>Select a building</strong><p>Choose a building to view and manage its floors.</p></div>
+        ) : loading ? <LoadingSkeleton rows={5} columns={config.columns.length + 1} /> : error ? (
           <div className="table-error" role="alert"><p>{error}</p><button className="button button-secondary" onClick={() => setReloadKey((current) => current + 1)}>Try again</button></div>
         ) : rows.length === 0 ? (
           <div className="empty-state table-empty"><span className="empty-icon"><Building2 size={20} /></span><strong>No {config.label.toLowerCase()} found</strong><p>Change your search or filters, or add a new record.</p></div>
@@ -397,7 +399,7 @@ export default function StructureManagementPage() {
               </tr>
             ))}</tbody></table></div>
         )}
-        {!loading && pagination.pages > 1 && <div className="pagination"><span>Page {pagination.page} of {pagination.pages}</span><div><button className="button button-secondary" disabled={pagination.page <= 1} onClick={() => setPagination((current) => ({ ...current, page: current.page - 1 }))}>Previous</button><button className="button button-secondary" disabled={pagination.page >= pagination.pages} onClick={() => setPagination((current) => ({ ...current, page: current.page + 1 }))}>Next</button></div></div>}
+        {!loading && displayedPagination.pages > 1 && <div className="pagination"><span>Page {displayedPagination.page} of {displayedPagination.pages}</span><div><button className="button button-secondary" disabled={displayedPagination.page <= 1} onClick={() => setPagination((current) => ({ ...current, page: current.page - 1 }))}>Previous</button><button className="button button-secondary" disabled={displayedPagination.page >= displayedPagination.pages} onClick={() => setPagination((current) => ({ ...current, page: current.page + 1 }))}>Next</button></div></div>}
       </section>
       {Object.keys(draft).length > 0 && (
         <div className="modal-backdrop" role="presentation">

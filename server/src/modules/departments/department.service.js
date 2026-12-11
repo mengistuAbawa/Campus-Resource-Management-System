@@ -133,9 +133,6 @@ async function createDepartment(fields, user) {
     return department;
   } catch (error) {
     await client.query('ROLLBACK');
-    if (error.code === '23503') {
-      throw new HttpError(409, 'DEPARTMENT_IN_USE', 'Department cannot be deleted while other records reference it');
-    }
     structureService.mapDatabaseError(error, 'department');
   } finally {
     client.release();
@@ -218,7 +215,7 @@ async function deleteDepartment(id, user) {
     return department;
   } catch (error) {
     await client.query('ROLLBACK');
-    structureService.mapDatabaseError(error, 'department');
+    structureService.mapDatabaseError(error, 'department', true);
   } finally {
     client.release();
   }

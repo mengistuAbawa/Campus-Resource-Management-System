@@ -22,7 +22,7 @@ export default function UsersPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [scopeOptions, setScopeOptions] = useState({ campuses: [], departments: [], departmentHeads: [] })
   const [scopeUser, setScopeUser] = useState(null)
-  const [scopeForm, setScopeForm] = useState({ campusId: '', departmentId: '' })
+  const [scopeForm, setScopeForm] = useState({ campusId: '', departmentId: '', role: '' })
   const [savingScope, setSavingScope] = useState(false)
 
   useEffect(() => {
@@ -99,6 +99,7 @@ export default function UsersPage() {
       const { data } = await api.put(`/users/${scopeUser.id}`, {
         campusId: scopeForm.campusId || null,
         departmentId: scopeForm.departmentId || null,
+        role: scopeForm.role,
       })
       setUsers((current) => current.map((item) => item.id === scopeUser.id ? data.data.user : item))
       setScopeUser(null)
@@ -133,7 +134,7 @@ export default function UsersPage() {
                 <td>{user.roleName}</td><td>{user.campusName || <span className="muted">Not assigned</span>}</td><td>{user.department || <span className="muted">Not assigned</span>}</td>
                 <td><span className={statusClass(user.accountStatus)}>{user.accountStatus}</span></td>
                 <td><div className="table-actions">
-                  {user.id !== currentUser.id && <button className="button button-secondary scope-action" onClick={() => { setScopeUser(user); setScopeForm({ campusId: user.campusId || '', departmentId: user.departmentId || '' }) }}><MapPin size={13} /> Scope</button>}
+                  {(user.id !== currentUser.id || currentUser.role === 'super_admin') && <button className="button button-secondary scope-action" onClick={() => { setScopeUser(user); setScopeForm({ campusId: user.campusId || '', departmentId: user.departmentId || '', role: user.role }) }}><MapPin size={13} /> Scope</button>}
                   {user.id !== currentUser.id && ['APPROVED', 'SUSPENDED'].includes(user.accountStatus) && (
                     <button className={`button ${user.accountStatus === 'APPROVED' ? 'button-reject' : 'button-approve'}`} disabled={savingId === user.id} onClick={() => { setConfirmingUser(user); setReason('') }}>
                       {savingId === user.id ? 'Saving...' : user.accountStatus === 'APPROVED' ? 'Suspend' : 'Reactivate'}
@@ -167,6 +168,9 @@ export default function UsersPage() {
           <p>Set which campus and department this account can access.</p>
           <label className="form-field" htmlFor="scope-campus"><span>Campus</span><select id="scope-campus" value={scopeForm.campusId} onChange={(event) => setScopeForm({ campusId: event.target.value, departmentId: '' })}>{currentUser.role === 'super_admin' && <option value="">No campus assigned</option>}{scopeOptions.campuses.map((campus) => <option value={campus.id} key={campus.id}>{campus.name}</option>)}</select></label>
           <label className="form-field" htmlFor="scope-department"><span>Department</span><select id="scope-department" value={scopeForm.departmentId} onChange={(event) => setScopeForm((current) => ({ ...current, departmentId: event.target.value }))}><option value="">No department assigned</option>{scopeOptions.departments.filter((department) => !scopeForm.campusId || !department.campusId || department.campusId === scopeForm.campusId).map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}</select></label>
+          <label className="form-field" htmlFor="scope-role"><span>Role</span><select id="scope-role" disabled={scopeUser.id === currentUser.id} value={scopeForm.role} onChange={(event) => setScopeForm((current) => ({ ...current, role: event.target.value }))}>
+            {Array.from(new Set(['department_head', 'resource_manager', 'lecturer', 'student', 'maintenance_technician', 'security_officer', ...(currentUser.role === 'super_admin' ? ['campus_admin', 'super_admin'] : ['campus_admin', 'super_admin'].includes(scopeUser.role) ? [scopeUser.role] : [])])).map((role) => <option value={role} key={role}>{role.replaceAll('_', ' ')}</option>)}
+          </select></label>
           <div className="dialog-actions"><button className="button button-secondary" onClick={() => setScopeUser(null)}>Cancel</button><button className="button button-primary" disabled={savingScope} onClick={saveScope}>{savingScope ? 'Saving…' : 'Save scope'}</button></div>
         </section>
       </div>}

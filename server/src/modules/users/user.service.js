@@ -18,6 +18,12 @@ async function getUser(id) {
 async function updateUser(id, actor, fields) {
   const isAdmin = ['super_admin', 'campus_admin'].includes(actor.role);
   if (actor.id !== id && !isAdmin) throw new HttpError(403, 'FORBIDDEN', 'You cannot update this account');
+  if (fields.role !== undefined && !isAdmin) {
+    throw new HttpError(403, 'FORBIDDEN', 'Only administrators can change an account role');
+  }
+  if (fields.role !== undefined && actor.id === id && fields.role !== actor.role) {
+    throw new HttpError(403, 'SELF_ROLE_CHANGE_FORBIDDEN', 'You cannot change your own role');
+  }
   if ((fields.departmentId !== undefined || fields.campusId !== undefined) && !isAdmin) {
     throw new HttpError(403, 'FORBIDDEN', 'Only administrators can change a user campus or department');
   }
@@ -50,11 +56,21 @@ async function updateUser(id, actor, fields) {
       && (!actor.campusId || nextCampusId !== actor.campusId)) {
     throw new HttpError(403, 'FORBIDDEN', 'Campus Admins can only assign users within their own campus');
   }
+  if (fields.role !== undefined) {
+    if (actor.role === 'campus_admin' && ['super_admin', 'campus_admin'].includes(fields.role)) {
+      throw new HttpError(403, 'FORBIDDEN', 'Campus Admins cannot assign administrator roles');
+    }
+    const role = await pool.query('SELECT id FROM roles WHERE code = $1', [fields.role]);
+    if (!role.rowCount) throw new HttpError(400, 'INVALID_ROLE', 'The selected role does not exist');
+    fields.roleId = role.rows[0].id;
+    delete fields.role;
+  }
   const fieldMap = {
     fullName: 'full_name',
     phone: 'phone',
     departmentId: 'department_id',
     campusId: 'campus_id',
+    roleId: 'role_id',
     profile: 'profile',
   };
   const entries = Object.entries(fields).filter(([key]) => fieldMap[key]);

@@ -79,7 +79,7 @@ function assertCampusScope(user, campusId, departmentId = null, { write = false,
     throw new HttpError(404, 'STRUCTURE_NOT_FOUND', 'The requested campus structure was not found');
   }
   if (write && room && user.role === 'resource_manager'
-      && user.departmentId && departmentId && departmentId !== user.departmentId) {
+      && user.departmentId && departmentId !== user.departmentId) {
     throw new HttpError(404, 'STRUCTURE_NOT_FOUND', 'The requested campus structure was not found');
   }
 }
@@ -581,16 +581,19 @@ async function getCampusOverview(user) {
   const campusValues = user.role === 'super_admin' ? [] : [user.campusId];
   const campusFilter = user.role === 'super_admin' ? '' : ' AND c.id = $1';
   const buildingFilter = user.role === 'super_admin' ? '' : ' AND b.campus_id = $1';
+  const departmentFilter = user.role === 'super_admin' ? ''
+    : user.role === 'department_head' && user.departmentId ? ' AND d.id = $2' : ' AND d.campus_id = $1';
   const roomDepartmentFilter = user.role === 'department_head' && user.departmentId
     ? ' AND (r.department_id IS NULL OR r.department_id = $2)' : '';
   const roomValues = user.role === 'department_head' && user.departmentId
+    ? [...campusValues, user.departmentId] : campusValues;
+  const departmentValues = user.role === 'department_head' && user.departmentId
     ? [...campusValues, user.departmentId] : campusValues;
   const [campuses, departments, buildings, floors, rooms, classroom, laboratories,
     activeBuildings, inactiveBuildings, capacity, buildingsByCampus, roomsByType,
     roomsByDepartment, capacityDistribution] = await Promise.all([
     pool.query(`SELECT COUNT(*)::int AS count FROM campuses c WHERE TRUE${campusFilter}`, campusValues),
-    pool.query(`SELECT COUNT(*)::int AS count FROM departments d WHERE ${user.role === 'super_admin' ? 'TRUE' : 'd.campus_id = $1'}`,
-      user.role === 'super_admin' ? [] : campusValues),
+    pool.query(`SELECT COUNT(*)::int AS count FROM departments d WHERE TRUE${departmentFilter}`, departmentValues),
     pool.query(`SELECT COUNT(*)::int AS count FROM buildings b WHERE TRUE${buildingFilter}`, campusValues),
     pool.query(`SELECT COUNT(*)::int AS count FROM floors f JOIN buildings b ON b.id = f.building_id WHERE TRUE${buildingFilter}`, campusValues),
     pool.query(`SELECT COUNT(*)::int AS count FROM rooms r JOIN floors f ON f.id = r.floor_id JOIN buildings b ON b.id = f.building_id WHERE TRUE${buildingFilter}${roomDepartmentFilter}`, roomValues),

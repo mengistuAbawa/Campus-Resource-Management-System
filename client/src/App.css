@@ -199,6 +199,9 @@ tbody tr:hover { background: #fcfdff; }
 .muted { color: #a3acb9; }
 .status-pill { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 20px; background: #f3f4f6; color: #707b8b; font-size: 8px; font-weight: 750; letter-spacing: .2px; }
 .status-approved { background: #e9f6ef; color: #43835e; }
+.status-active, .status-available { background: #e9f6ef; color: #43835e; }
+.status-inactive, .status-unavailable, .status-maintenance { background: #fbebec; color: #ad4c56; }
+.status-reserved { background: #fbf3e4; color: #ad7a2c; }
 .status-pending { background: #fbf3e4; color: #ad7a2c; }
 .status-rejected, .status-suspended { background: #fbebec; color: #ad4c56; }
 .table-actions { display: flex; gap: 6px; }

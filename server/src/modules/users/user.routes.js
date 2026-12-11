@@ -35,6 +35,7 @@ router.put(
   body('phone').optional({ checkFalsy: true }).trim().isMobilePhone('any'),
   body('departmentId').optional({ checkFalsy: true }).isUUID(),
   body('campusId').optional({ nullable: true, checkFalsy: true }).isUUID(),
+  body('role').optional().isIn(['super_admin', 'campus_admin', 'department_head', 'resource_manager', 'lecturer', 'student', 'maintenance_technician', 'security_officer']),
   body('profile').optional().isObject(),
   validateRequest,
   controller.update,
