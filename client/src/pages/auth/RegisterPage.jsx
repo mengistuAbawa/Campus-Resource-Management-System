@@ -32,7 +32,7 @@ export default function RegisterPage() {
   const [departmentError, setDepartmentError] = useState('')
   const [serverError, setServerError] = useState('')
   const [visible, setVisible] = useState(false)
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { fullName: '', email: '', phone: '', departmentId: '', password: '', confirmPassword: '' },
   })
@@ -54,7 +54,17 @@ export default function RegisterPage() {
       await api.post('/auth/register', body)
       navigate('/account/pending', { replace: true, state: { email: values.email } })
     } catch (error) {
-      setServerError(getErrorMessage(error, 'Registration could not be completed.'))
+      const details = error.response?.data?.error?.details
+      let firstFieldMessage = ''
+      if (Array.isArray(details)) {
+        details.forEach((detail) => {
+          if (detail.field && ['fullName', 'email', 'phone', 'departmentId', 'password', 'confirmPassword'].includes(detail.field)) {
+            setError(detail.field, { type: 'server', message: detail.message })
+          }
+        })
+        firstFieldMessage = details.map((detail) => detail.message).join('. ')
+      }
+      setServerError(firstFieldMessage || getErrorMessage(error, 'Registration could not be completed.'))
     }
   }
 
@@ -76,6 +86,7 @@ export default function RegisterPage() {
             <option value="">Select a department</option>
             {departments.map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}
           </select>
+          {errors.departmentId && <small className="field-error">{errors.departmentId.message}</small>}
           {departmentError && <small className="field-error">{departmentError}</small>}
         </label>
         <div className="password-field">

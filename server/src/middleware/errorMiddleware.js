@@ -6,11 +6,16 @@ function errorMiddleware(error, req, res, next) {
   if (status >= 500) {
     console.error(error);
   }
+  const message = status >= 500
+    ? (process.env.NODE_ENV !== 'production' && error.message
+      ? error.message
+      : 'An unexpected error occurred')
+    : error.message;
   return sendError(
     res,
     status,
     error.code || 'INTERNAL_SERVER_ERROR',
-    status >= 500 ? 'An unexpected error occurred' : error.message,
+    message,
   );
 }
 

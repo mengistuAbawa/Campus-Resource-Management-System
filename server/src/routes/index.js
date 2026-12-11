@@ -7,6 +7,7 @@ const notificationRoutes = require('../modules/notifications/notification.routes
 const structureRoutes = require('../modules/structure/structure.routes');
 const resourceRoutes = require('../modules/resources/resource.routes');
 const adminRoutes = require('../modules/admin/admin.routes');
+const departmentHeadRoutes = require('../modules/department-head/departmentHead.routes');
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use('/notifications', notificationRoutes);
 router.use('/', resourceRoutes);
 router.use('/', adminRoutes);
 router.use('/', structureRoutes);
+router.use('/department-head', departmentHeadRoutes);
 
 module.exports = router;

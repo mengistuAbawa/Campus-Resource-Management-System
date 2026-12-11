@@ -30,6 +30,7 @@ const RolesPermissionsPage = lazy(() => import('./pages/admin/RolesPermissionsPa
 const SuperAdminReportsPage = lazy(() => import('./pages/admin/SuperAdminReportsPage'))
 const SuperAdminOperationsPage = lazy(() => import('./pages/admin/SuperAdminOperationsPage'))
 const SystemSettingsPage = lazy(() => import('./pages/admin/SystemSettingsPage'))
+const DepartmentHeadDashboard = lazy(() => import('./pages/dashboards/DepartmentHeadDashboard'))
 
 const roles = [
   'super_admin',
@@ -94,6 +95,17 @@ function WorkspaceRoutes() {
         <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
           <Route path="/dashboard" element={<HomeRedirect />} />
           <Route path="/dashboard/:role" element={<DashboardRoute />} />
+          <Route path="/department/overview" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="overview" /></RoleProtectedRoute>} />
+          <Route path="/department/information" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="information" /></RoleProtectedRoute>} />
+          <Route path="/department/staff" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="staff" /></RoleProtectedRoute>} />
+          <Route path="/department/students" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="students" /></RoleProtectedRoute>} />
+          <Route path="/department/resources" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="resources" /></RoleProtectedRoute>} />
+          <Route path="/department/requests" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="requests" /></RoleProtectedRoute>} />
+          <Route path="/department/bookings" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="bookings" /></RoleProtectedRoute>} />
+          <Route path="/department/rooms" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="rooms" /></RoleProtectedRoute>} />
+          <Route path="/department/maintenance" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="maintenance" /></RoleProtectedRoute>} />
+          <Route path="/department/reports" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="reports" /></RoleProtectedRoute>} />
+          <Route path="/department/notifications" element={<RoleProtectedRoute roles={['department_head']}><DepartmentHeadDashboard section="notifications" /></RoleProtectedRoute>} />
           <Route path="/admin/approvals" element={<RoleProtectedRoute roles={adminRoles}><ApprovalsPage /></RoleProtectedRoute>} />
           <Route path="/admin/users" element={<RoleProtectedRoute roles={adminRoles}><UsersPage /></RoleProtectedRoute>} />
           <Route path="/profile" element={<ProfilePage />} />

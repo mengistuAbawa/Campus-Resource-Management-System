@@ -8,7 +8,7 @@ async function seedDatabase() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    for (const filename of ['roles.sql', 'permissions.sql']) {
+    for (const filename of ['roles.sql', 'permissions.sql', 'injibara_university.sql']) {
       const sql = await fs.readFile(path.join(seedsDirectory, filename), 'utf8');
       await client.query(sql);
       console.info(`Applied seed: ${filename}`);

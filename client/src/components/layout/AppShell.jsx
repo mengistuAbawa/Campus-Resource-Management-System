@@ -57,7 +57,22 @@ export default function AppShell() {
     { to: '/profile', label: 'Profile', icon: UserRound },
   ]
 
-  const navigation = user.role === 'super_admin' ? superAdminNavigation : [
+  const departmentHeadNavigation = [
+    { to: '/department/overview', label: 'Dashboard Overview', icon: LayoutDashboard },
+    { to: '/department/information', label: 'Department Information', icon: Building2 },
+    { to: '/department/staff', label: 'Department Staff', icon: Users },
+    { to: '/department/students', label: 'Department Students', icon: UserRound },
+    { to: '/department/resources', label: 'Department Resources', icon: Package },
+    { to: '/department/requests', label: 'Resource Requests', icon: ClipboardCheck },
+    { to: '/department/bookings', label: 'Booking Management', icon: CalendarDays },
+    { to: '/department/rooms', label: 'Room and Laboratory Overview', icon: Building2 },
+    { to: '/department/maintenance', label: 'Maintenance Requests', icon: Wrench },
+    { to: '/department/reports', label: 'Reports', icon: ChartNoAxesCombined },
+    { to: '/department/notifications', label: 'Notifications', icon: CalendarDays },
+    { to: '/profile', label: 'Profile', icon: UserRound },
+  ]
+
+  const navigation = user.role === 'super_admin' ? superAdminNavigation : user.role === 'department_head' ? departmentHeadNavigation : [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
     { to: '/structure/explorer', label: 'Campus structure', icon: Building2 },
     ...(['campus_admin', 'resource_manager'].includes(user.role)

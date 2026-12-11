@@ -54,5 +54,9 @@ api.interceptors.response.use(
 )
 
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  const details = error.response?.data?.error?.details
+  if (Array.isArray(details) && details.length) {
+    return details.map((detail) => detail.message).join('. ')
+  }
   return error.response?.data?.error?.message || error.message || fallback
 }

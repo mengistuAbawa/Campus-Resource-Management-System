@@ -140,6 +140,8 @@ export default function StructureManagementPage() {
   const [editing, setEditing] = useState(null)
   const [draft, setDraft] = useState({})
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [saveFieldErrors, setSaveFieldErrors] = useState({})
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -227,6 +229,8 @@ export default function StructureManagementPage() {
 
   function openForm(row = null) {
     setEditing(row)
+    setSaveError('')
+    setSaveFieldErrors({})
     const initial = {}
     entityConfig[entity].fields.forEach(({ name }) => {
       initial[name] = row?.[name] === null || row?.[name] === undefined ? '' : row[name]
@@ -250,6 +254,8 @@ export default function StructureManagementPage() {
   function closeForm() {
     setEditing(null)
     setDraft({})
+    setSaveError('')
+    setSaveFieldErrors({})
   }
 
   function selectOptions(field) {
@@ -271,6 +277,8 @@ export default function StructureManagementPage() {
   async function saveRecord(event) {
     event.preventDefault()
     setSaving(true)
+    setSaveError('')
+    setSaveFieldErrors({})
     const payload = {}
     entityConfig[entity].fields.forEach((field) => {
       if (field.clientOnly || (field.name === 'floorId' && !editing)) return
@@ -302,7 +310,17 @@ export default function StructureManagementPage() {
       setPagination((current) => ({ ...current, page: 1 }))
       setReloadKey((current) => current + 1)
     } catch (requestError) {
-      toast.error(getErrorMessage(requestError, `${entityConfig[entity].singular} could not be saved.`))
+      const details = requestError.response?.data?.error?.details
+      const fieldErrors = {}
+      if (Array.isArray(details)) {
+        details.forEach((detail) => {
+          if (detail.field) fieldErrors[detail.field] = detail.message
+        })
+      }
+      setSaveFieldErrors(fieldErrors)
+      const message = getErrorMessage(requestError, `${entityConfig[entity].singular} could not be saved.`)
+      setSaveError(message)
+      toast.error(message)
     } finally {
       setSaving(false)
     }
@@ -405,17 +423,20 @@ export default function StructureManagementPage() {
         <div className="modal-backdrop" role="presentation">
           <form className="dialog-card structure-form" role="dialog" aria-modal="true" aria-labelledby="structure-form-title" onSubmit={saveRecord}>
             <h2 id="structure-form-title">{editing ? 'Edit' : 'Add'} {config.singular}</h2>
+            {saveError && <div className="form-alert" role="alert">{saveError}</div>}
             <div className="structure-form-grid">
               {config.fields.map((field) => {
                 if (field.name === 'floorId' && !options.floors.length) return null
                 const fieldOptions = selectOptions(field)
                 const required = field.required || (field.name === 'campusId' && user.role === 'campus_admin')
+                const fieldError = saveFieldErrors[field.name]
                 return <label className="form-field" key={field.name} htmlFor={`structure-${field.name}`}><span>{field.label}{required && <b> *</b>}</span>
                   {field.type === 'textarea'
-                    ? <textarea id={`structure-${field.name}`} required={required} maxLength={2000} value={draft[field.name] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.name]: event.target.value }))} />
+                    ? <textarea id={`structure-${field.name}`} aria-invalid={Boolean(fieldError)} required={required} maxLength={2000} value={draft[field.name] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.name]: event.target.value }))} />
                     : field.type === 'select'
-                      ? <select id={`structure-${field.name}`} required={required} value={draft[field.name] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.name]: event.target.value, ...(field.name === 'buildingId' ? { floorId: '' } : {}) }))}><option value="">Select…</option>{fieldOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select>
-                      : <input id={`structure-${field.name}`} type={field.type || 'text'} required={required} step={field.type === 'number' ? 'any' : undefined} value={draft[field.name] ?? ''} onChange={(event) => setDraft((current) => ({ ...current, [field.name]: event.target.value }))} />}
+                      ? <select id={`structure-${field.name}`} aria-invalid={Boolean(fieldError)} required={required} value={draft[field.name] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.name]: event.target.value, ...(field.name === 'buildingId' ? { floorId: '' } : {}) }))}><option value="">Select…</option>{fieldOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select>
+                      : <input id={`structure-${field.name}`} aria-invalid={Boolean(fieldError)} type={field.type || 'text'} required={required} step={field.type === 'number' ? 'any' : undefined} value={draft[field.name] ?? ''} onChange={(event) => setDraft((current) => ({ ...current, [field.name]: event.target.value }))} />}
+                  {fieldError && <small className="field-error">{fieldError}</small>}
                 </label>
               })}
             </div>
