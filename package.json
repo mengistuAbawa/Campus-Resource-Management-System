@@ -1,0 +1,14 @@
+{
+  "name": "campus-resource-management-system",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix client install && npm --prefix server install",
+    "client:dev": "npm --prefix client run dev",
+    "server:dev": "npm --prefix server run dev",
+    "build": "npm --prefix client run build",
+    "lint": "npm --prefix client run lint",
+    "test:client": "npm --prefix client test",
+    "test:server": "npm --prefix server test",
+    "test": "npm run test:client && npm run test:server"
+  }
+}

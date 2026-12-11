@@ -1,0 +1,223 @@
+const pool = require('../config/database');
+const config = require('../config/environment');
+const HttpError = require('../utils/httpError');
+const { generateAccessToken, generateOpaqueToken, hashToken } = require('../utils/generateToken');
+const { isStrongPassword } = require('../utils/passwordPolicy');
+const { hashPassword, verifyPassword } = require('../utils/passwordHash');
+const { writeAudit } = require('./auditService');
+const { sendPasswordResetEmail } = require('./emailService');
+
+const publicUserQuery = `
+  SELECT u.id, u.full_name AS "fullName", u.email, u.phone,
+         u.department_id AS "departmentId", d.name AS department,
+         u.account_status AS "accountStatus", u.profile,
+         r.code AS role, r.name AS "roleName"
+  FROM users u
+  JOIN roles r ON r.id = u.role_id
+  LEFT JOIN departments d ON d.id = u.department_id`;
+const loginUserQuery = publicUserQuery.replace(
+  'u.id,',
+  'u.id, u.password_hash AS "passwordHash",',
+);
+
+const dummyHashPromise = hashPassword(generateOpaqueToken());
+
+function getRefreshExpiration() {
+  return new Date(Date.now() + config.refreshTokenDays * 24 * 60 * 60 * 1000);
+}
+
+async function issueSession(db, user) {
+  const refreshToken = generateOpaqueToken();
+  await db.query(
+    'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+    [user.id, hashToken(refreshToken), getRefreshExpiration()],
+  );
+  return { user, accessToken: generateAccessToken(user), refreshToken };
+}
+
+async function register({ fullName, email, phone, password, departmentId }) {
+  if (!isStrongPassword(password)) {
+    throw new HttpError(400, 'WEAK_PASSWORD', 'Password must be 12-128 characters and include upper- and lowercase letters, a number, and a symbol');
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const roleResult = await client.query("SELECT id FROM roles WHERE code = 'student'");
+    if (!roleResult.rowCount) throw new Error('The student role is missing; run database seeds first');
+    const passwordHash = await hashPassword(password);
+    const userResult = await client.query(
+      `INSERT INTO users (full_name, email, phone, password_hash, department_id, role_id, account_status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
+       RETURNING id`,
+      [fullName, email, phone || null, passwordHash, departmentId || null, roleResult.rows[0].id],
+    );
+    const userId = userResult.rows[0].id;
+    await client.query(
+      "INSERT INTO account_approvals (user_id, decision) VALUES ($1, 'PENDING')",
+      [userId],
+    );
+    await writeAudit(client, {
+      actorId: userId,
+      action: 'account.registered',
+      entityType: 'user',
+      entityId: userId,
+      metadata: { email },
+    });
+    await client.query('COMMIT');
+    return { id: userId, fullName, email, accountStatus: 'PENDING', role: 'student' };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') throw new HttpError(409, 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists');
+    if (error.code === '23503') throw new HttpError(400, 'INVALID_DEPARTMENT', 'The selected department does not exist');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function login(email, password) {
+  const result = await pool.query(
+    `${loginUserQuery}
+     WHERE LOWER(u.email) = LOWER($1)`,
+    [email],
+  );
+  const user = result.rows[0];
+  const passwordHash = user ? user.passwordHash : await dummyHashPromise;
+  const passwordMatches = await verifyPassword(password, passwordHash);
+  if (!user || !passwordMatches) {
+    throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect');
+  }
+  if (user.accountStatus !== 'APPROVED') {
+    const messages = {
+      PENDING: ['ACCOUNT_PENDING', 'Your account is awaiting administrator approval'],
+      REJECTED: ['ACCOUNT_REJECTED', 'Your account application was rejected'],
+      SUSPENDED: ['ACCOUNT_SUSPENDED', 'Your account is suspended'],
+    };
+    const [code, message] = messages[user.accountStatus] || ['ACCOUNT_UNAVAILABLE', 'This account cannot sign in'];
+    throw new HttpError(403, code, message);
+  }
+  delete user.passwordHash;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const session = await issueSession(client, user);
+    await writeAudit(client, { actorId: user.id, action: 'auth.login', entityType: 'user', entityId: user.id });
+    await client.query('COMMIT');
+    return session;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function refresh(refreshToken) {
+  if (!refreshToken) throw new HttpError(401, 'REFRESH_TOKEN_REQUIRED', 'Refresh token is required');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const tokenResult = await client.query(
+      `SELECT rt.id, rt.user_id AS "userId"
+       FROM refresh_tokens rt
+       JOIN users u ON u.id = rt.user_id
+       WHERE rt.token_hash = $1 AND rt.revoked_at IS NULL
+         AND rt.expires_at > NOW() AND u.account_status = 'APPROVED'
+       FOR UPDATE OF rt`,
+      [hashToken(refreshToken)],
+    );
+    if (!tokenResult.rowCount) throw new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Your session has expired; sign in again');
+    const userResult = await client.query(`${publicUserQuery} WHERE u.id = $1`, [tokenResult.rows[0].userId]);
+    const user = userResult.rows[0];
+    const nextSession = await issueSession(client, user);
+    await client.query(
+      'UPDATE refresh_tokens SET revoked_at = NOW(), replaced_by = $2 WHERE id = $1',
+      [tokenResult.rows[0].id, hashToken(nextSession.refreshToken)],
+    );
+    await client.query('COMMIT');
+    return nextSession;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function logout(refreshToken, userId) {
+  if (!refreshToken) return;
+  await pool.query(
+    `UPDATE refresh_tokens
+     SET revoked_at = COALESCE(revoked_at, NOW())
+     WHERE token_hash = $1 AND ($2::uuid IS NULL OR user_id = $2)`,
+    [hashToken(refreshToken), userId || null],
+  );
+}
+
+async function currentUser(userId) {
+  const result = await pool.query(`${publicUserQuery} WHERE u.id = $1`, [userId]);
+  if (!result.rowCount) throw new HttpError(404, 'USER_NOT_FOUND', 'User not found');
+  return result.rows[0];
+}
+
+async function forgotPassword(email) {
+  const result = await pool.query(
+    'SELECT id, email FROM users WHERE LOWER(email) = LOWER($1) AND account_status = $2',
+    [email, 'APPROVED'],
+  );
+  if (!result.rowCount) return;
+  const user = result.rows[0];
+  const token = generateOpaqueToken();
+  const expiresAt = new Date(Date.now() + config.resetTokenMinutes * 60 * 1000);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await client.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [user.id]);
+    await client.query(
+      'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+      [user.id, hashToken(token), expiresAt],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  const resetUrl = new URL('/reset-password', config.frontendUrl);
+  resetUrl.searchParams.set('token', token);
+  await sendPasswordResetEmail(user.email, resetUrl.toString());
+}
+
+async function resetPassword(token, password) {
+  if (!isStrongPassword(password)) {
+    throw new HttpError(400, 'WEAK_PASSWORD', 'Password must be 12-128 characters and include upper- and lowercase letters, a number, and a symbol');
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const tokenResult = await client.query(
+      `SELECT id, user_id AS "userId"
+       FROM password_reset_tokens
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       FOR UPDATE`,
+      [hashToken(token)],
+    );
+    if (!tokenResult.rowCount) throw new HttpError(400, 'INVALID_RESET_TOKEN', 'The password reset link is invalid or has expired');
+    const { id, userId } = tokenResult.rows[0];
+    const passwordHash = await hashPassword(password);
+    await client.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [passwordHash, userId]);
+    await client.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1', [id]);
+    await client.query('UPDATE refresh_tokens SET revoked_at = COALESCE(revoked_at, NOW()) WHERE user_id = $1', [userId]);
+    await writeAudit(client, { actorId: userId, action: 'auth.password_reset', entityType: 'user', entityId: userId });
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { register, login, refresh, logout, currentUser, forgotPassword, resetPassword };
