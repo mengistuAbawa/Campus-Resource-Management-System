@@ -10,8 +10,5 @@
     "test:client": "npm --prefix client test",
     "test:server": "npm --prefix server test",
     "test": "npm run test:client && npm run test:server"
-  },
-  "dependencies": {
-    "recharts": "^3.11.3"
   }
 }

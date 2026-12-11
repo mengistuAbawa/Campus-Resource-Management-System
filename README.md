@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Campus Resource Management System
 
 Phase 1 provides the authentication and account foundation for a campus-wide resource platform. It includes registration with administrator approval, role-based access, session refresh and revocation, account management, password recovery, and role-specific dashboard entry points.
@@ -118,3 +119,7 @@ The suite applies migrations and creates uniquely named test accounts. Do not po
 See [server/.env.example](./server/.env.example) and [client/.env.example](./client/.env.example). For a real email provider, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM` using the provider's SMTP settings. Production must use HTTPS, strong unique secrets, a specific trusted `CLIENT_URL`, and authenticated SMTP configuration. Set `COOKIE_SAME_SITE=none` only when the production client and API are cross-site and both are served over HTTPS. Configure the reverse proxy and database TLS as appropriate for the deployment.
 
 See [docs/architecture.md](./docs/architecture.md), [docs/api-documentation.md](./docs/api-documentation.md), [docs/database-design.md](./docs/database-design.md), and [docs/user-manual.md](./docs/user-manual.md) for implementation and operator details.
+=======
+# Campus-Resource-Management-System
+A centralized Campus Resource Management System built with React, Node.js, Express, and PostgreSQL to manage campus facilities, buildings, rooms, departments, equipment, bookings, and maintenance through role-based access control.
+>>>>>>> 82826c96c1c0adebab83ed0c10b7b5f643d3849b
