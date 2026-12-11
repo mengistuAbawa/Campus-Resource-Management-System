@@ -1,7 +1,6 @@
-<<<<<<< HEAD
 # Campus Resource Management System
 
-Phase 1 provides the authentication and account foundation for a campus-wide resource platform. It includes registration with administrator approval, role-based access, session refresh and revocation, account management, password recovery, and role-specific dashboard entry points.
+A campus-wide resource platform for managing users, roles, approvals, campuses, departments, buildings, floors, rooms, and resource operations. It includes role-based access, secure refresh sessions, account recovery, structure management, and role-specific dashboards.
 
 ## Technology
 
@@ -118,8 +117,28 @@ The suite applies migrations and creates uniquely named test accounts. Do not po
 
 See [server/.env.example](./server/.env.example) and [client/.env.example](./client/.env.example). For a real email provider, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM` using the provider's SMTP settings. Production must use HTTPS, strong unique secrets, a specific trusted `CLIENT_URL`, and authenticated SMTP configuration. Set `COOKIE_SAME_SITE=none` only when the production client and API are cross-site and both are served over HTTPS. Configure the reverse proxy and database TLS as appropriate for the deployment.
 
+## Deploy with Render and Vercel
+
+The repository includes a Render Blueprint in [render.yaml](./render.yaml) for the API and a Vercel SPA fallback in [client/vercel.json](./client/vercel.json). The Blueprint uses Render's paid `0.5c-512mb` web-service plan because automatic pre-deploy migrations require a paid service. It expects a separately provisioned PostgreSQL database; check Render pricing before deploying.
+
+Deployment order: deploy the Vercel client once to obtain its HTTPS origin, deploy the Render API using that origin, then set the API URL in Vercel and redeploy the client.
+
+### Render API
+
+1. Push the repository to GitHub and create a Render Blueprint from it using `render.yaml`.
+2. Create a PostgreSQL database on Render (or use another hosted PostgreSQL service) and provide its connection string as `DATABASE_URL` when prompted. Keep the database and API in the same Render region when possible.
+3. Set `CLIENT_URL` to the exact production Vercel origin, for example `https://your-crms.vercel.app` (no path). The Blueprint generates distinct JWT secrets and requires SMTP credentials.
+4. Deploy the API. The Blueprint applies migrations and role/permission seeds before each deployment. Confirm the health check at `https://your-api.onrender.com/health`.
+5. After migrations and seeds, create the initial administrator once from the Render Shell at the repository root. Set `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, and a unique strong `SUPER_ADMIN_PASSWORD` in the shell environment, then run `npm --prefix server run db:create-super-admin`. Do not put the password in source control or the Blueprint.
+
+The Vercel and Render default domains are cross-site. The Blueprint sets `COOKIE_SAME_SITE=none` so the secure refresh cookie can be sent between them. Some browsers restrict third-party cookies; for the most reliable sessions, use custom frontend and API domains under the same registrable domain (for example, `app.example.edu` and `api.example.edu`), and update Render's `CLIENT_URL` to the frontend origin.
+
+### Vercel client
+
+1. Import the same GitHub repository into Vercel and set the project **Root Directory** to `client`.
+2. Use the Vite defaults: build command `npm run build`, output directory `dist`.
+3. Deploy the frontend once to obtain its Vercel origin. Then configure Render's `CLIENT_URL` with that exact HTTPS origin and deploy the API.
+4. Set the Vercel environment variable `VITE_API_BASE_URL` to the Render API URL ending in `/api/v1`, for example `https://your-api.onrender.com/api/v1`, then redeploy the frontend.
+5. If you use a custom Vercel domain, update Render's `CLIENT_URL` to that exact HTTPS origin and redeploy the API.
+
 See [docs/architecture.md](./docs/architecture.md), [docs/api-documentation.md](./docs/api-documentation.md), [docs/database-design.md](./docs/database-design.md), and [docs/user-manual.md](./docs/user-manual.md) for implementation and operator details.
-=======
-# Campus-Resource-Management-System
-A centralized Campus Resource Management System built with React, Node.js, Express, and PostgreSQL to manage campus facilities, buildings, rooms, departments, equipment, bookings, and maintenance through role-based access control.
->>>>>>> 82826c96c1c0adebab83ed0c10b7b5f643d3849b
