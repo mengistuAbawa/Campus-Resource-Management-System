@@ -14,6 +14,7 @@ router.get(
   requireRoles(...adminRoles),
   query('search').optional().trim().isLength({ max: 100 }),
   query('status').optional().isIn(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']),
+  query('role').optional().isIn(['super_admin', 'campus_admin', 'department_head', 'resource_manager', 'lecturer', 'student', 'maintenance_technician', 'security_officer']),
   query('limit').optional().isInt({ min: 1, max: 100 }),
   query('offset').optional().isInt({ min: 0, max: 1000000 }),
   validateRequest,

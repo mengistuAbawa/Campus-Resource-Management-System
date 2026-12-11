@@ -7,6 +7,8 @@ async function list(req, res) {
   const users = await userService.listUsers({
     search: req.query.search,
     status: req.query.status,
+    role: req.query.role,
+    actor: req.user,
     limit,
     offset,
   });

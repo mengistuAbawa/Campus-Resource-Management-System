@@ -25,6 +25,9 @@ async function updateUser(id, actor, fields) {
   if (fields.campusId === '') fields.campusId = null;
   const current = await userModel.findById(id);
   if (!current) throw new HttpError(404, 'USER_NOT_FOUND', 'User not found');
+  if (actor.role === 'campus_admin' && current.campusId !== actor.campusId) {
+    throw new HttpError(404, 'USER_NOT_FOUND', 'User not found');
+  }
   let nextCampusId = fields.campusId === undefined ? current.campusId : fields.campusId;
   const nextDepartmentId = fields.departmentId === undefined ? current.departmentId : fields.departmentId;
   if (nextDepartmentId) {
@@ -99,11 +102,14 @@ async function updateStatus(id, actor, status, reason) {
   try {
     await client.query('BEGIN');
     const result = await client.query(
-      `SELECT id, account_status AS status
+      `SELECT id, account_status AS status, campus_id AS "campusId"
        FROM users WHERE id = $1 FOR UPDATE`,
       [id],
     );
     if (!result.rowCount) throw new HttpError(404, 'USER_NOT_FOUND', 'User not found');
+    if (actor.role === 'campus_admin' && result.rows[0].campusId !== actor.campusId) {
+      throw new HttpError(404, 'USER_NOT_FOUND', 'User not found');
+    }
     if (result.rows[0].status === status) throw new HttpError(409, 'STATUS_UNCHANGED', 'The account already has this status');
 
     await client.query('UPDATE users SET account_status = $1, updated_at = NOW() WHERE id = $2', [status, id]);

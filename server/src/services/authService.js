@@ -9,12 +9,18 @@ const { sendPasswordResetEmail } = require('./emailService');
 
 const publicUserQuery = `
   SELECT u.id, u.full_name AS "fullName", u.email, u.phone,
-         u.department_id AS "departmentId", d.name AS department,
+         COALESCE(u.department_id, led.id) AS "departmentId",
+         COALESCE(d.name, led.name) AS department,
+         COALESCE(u.campus_id, d.campus_id, led.campus_id) AS "campusId",
          u.account_status AS "accountStatus", u.profile,
          r.code AS role, r.name AS "roleName"
   FROM users u
   JOIN roles r ON r.id = u.role_id
-  LEFT JOIN departments d ON d.id = u.department_id`;
+  LEFT JOIN departments d ON d.id = u.department_id
+  LEFT JOIN LATERAL (
+    SELECT id, campus_id, name FROM departments
+    WHERE department_head_id = u.id LIMIT 1
+  ) led ON true`;
 const loginUserQuery = publicUserQuery.replace(
   'u.id,',
   'u.id, u.password_hash AS "passwordHash",',
@@ -44,12 +50,21 @@ async function register({ fullName, email, phone, password, departmentId }) {
     await client.query('BEGIN');
     const roleResult = await client.query("SELECT id FROM roles WHERE code = 'student'");
     if (!roleResult.rowCount) throw new Error('The student role is missing; run database seeds first');
+    let campusId = null;
+    if (departmentId) {
+      const department = await client.query(
+        'SELECT campus_id AS "campusId" FROM departments WHERE id = $1 AND is_active = true',
+        [departmentId],
+      );
+      if (!department.rowCount) throw new HttpError(400, 'INVALID_DEPARTMENT', 'The selected department is not active');
+      campusId = department.rows[0].campusId;
+    }
     const passwordHash = await hashPassword(password);
     const userResult = await client.query(
-      `INSERT INTO users (full_name, email, phone, password_hash, department_id, role_id, account_status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
+      `INSERT INTO users (full_name, email, phone, password_hash, department_id, campus_id, role_id, account_status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING')
        RETURNING id`,
-      [fullName, email, phone || null, passwordHash, departmentId || null, roleResult.rows[0].id],
+      [fullName, email, phone || null, passwordHash, departmentId || null, campusId, roleResult.rows[0].id],
     );
     const userId = userResult.rows[0].id;
     await client.query(

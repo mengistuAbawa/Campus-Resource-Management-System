@@ -34,6 +34,7 @@ const entityConfig = {
       { name: 'name', label: 'Department name', required: true },
       { name: 'code', label: 'Department code', required: true },
       { name: 'campusId', label: 'Campus', type: 'select', source: 'campuses' },
+      { name: 'departmentHeadId', label: 'Department head', type: 'select', source: 'departmentHeads' },
       { name: 'description', label: 'Description', type: 'textarea' },
       { name: 'status', label: 'Status', type: 'select', options: ['ACTIVE', 'INACTIVE'] },
     ],
@@ -105,6 +106,13 @@ const listKey = {
   floors: 'floors',
   rooms: 'rooms',
 }
+const sortOptions = {
+  campuses: [['name', 'Campus name'], ['code', 'Code'], ['createdAt', 'Created date']],
+  departments: [['name', 'Department name'], ['code', 'Code'], ['createdAt', 'Created date']],
+  buildings: [['name', 'Building name'], ['code', 'Code'], ['createdAt', 'Created date']],
+  floors: [['number', 'Floor number'], ['name', 'Floor name'], ['createdAt', 'Created date']],
+  rooms: [['number', 'Room number'], ['name', 'Room name'], ['capacity', 'Capacity'], ['createdAt', 'Created date']],
+}
 
 const displayValue = (value) => {
   if (value === null || value === undefined || value === '') return '—'
@@ -123,8 +131,9 @@ export default function StructureManagementPage() {
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 })
   const [searchText, setSearchText] = useState('')
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState({ campusId: '', buildingId: '', floorId: '', departmentId: '', roomType: '', status: '' })
-  const [options, setOptions] = useState({ campuses: [], departments: [], buildings: [], floors: [] })
+  const [filters, setFilters] = useState({ campusId: '', buildingId: '', floorId: '', departmentId: '', roomType: '', availabilityStatus: '', status: '' })
+  const [sortBy, setSortBy] = useState('name')
+  const [options, setOptions] = useState({ campuses: [], departments: [], buildings: [], floors: [], departmentHeads: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null)
@@ -138,22 +147,25 @@ export default function StructureManagementPage() {
 
   useEffect(() => {
     let active = true
-    Promise.all([
+    const requests = [
       api.get('/campuses', { params: { limit: 100 } }),
       api.get('/departments', { params: { limit: 100 } }),
       api.get('/buildings', { params: { limit: 100 } }),
-    ]).then(([campuses, departments, buildings]) => {
+    ]
+    if (isAdministrator) requests.push(api.get('/users', { params: { role: 'department_head', limit: 100 } }))
+    Promise.all(requests).then(([campuses, departments, buildings, heads]) => {
       if (active) setOptions((current) => ({
         ...current,
         campuses: campuses.data.data.campuses,
         departments: departments.data.data.departments,
         buildings: buildings.data.data.buildings,
+        departmentHeads: heads?.data.data.users || [],
       }))
     }).catch((requestError) => {
       if (active) toast.error(getErrorMessage(requestError, 'Structure selectors could not be loaded.'))
     })
     return () => { active = false }
-  }, [])
+  }, [isAdministrator])
 
   useEffect(() => {
     const buildingId = entity === 'floors' ? filters.buildingId : (entity === 'rooms' ? draft.buildingId || filters.buildingId : '')
@@ -171,10 +183,10 @@ export default function StructureManagementPage() {
   useEffect(() => {
     let active = true
     const config = entityConfig[entity]
-    const params = { page: pagination.page, limit: 20, sortBy: entity === 'floors' ? 'number' : 'name', sortOrder: 'asc' }
+    const params = { page: pagination.page, limit: 20, sortBy, sortOrder: 'asc' }
     if (search) params.search = search
     Object.entries(filters).forEach(([key, value]) => {
-      if (value && ['campusId', 'buildingId', 'floorId', 'departmentId', 'roomType', 'status'].includes(key)) params[key] = value
+      if (value && ['campusId', 'buildingId', 'floorId', 'departmentId', 'roomType', 'availabilityStatus', 'status'].includes(key)) params[key] = value
     })
     let path = collectionPath[entity]
     if (entity === 'floors') path = filters.buildingId ? `/buildings/${filters.buildingId}/floors` : ''
@@ -195,10 +207,11 @@ export default function StructureManagementPage() {
       if (active) setError(getErrorMessage(requestError, `${config.label} could not be loaded.`))
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [entity, pagination.page, filters, search, reloadKey])
+  }, [entity, pagination.page, filters, search, sortBy, reloadKey])
 
   function changeEntity(nextEntity) {
     setEntity(nextEntity)
+    setSortBy(sortOptions[nextEntity][0][0])
     setPagination((current) => ({ ...current, page: 1 }))
     closeForm()
     setError('')
@@ -211,7 +224,12 @@ export default function StructureManagementPage() {
   }
 
   function setFilter(key, value) {
-    setFilters((current) => ({ ...current, [key]: value, ...(key === 'buildingId' ? { floorId: '' } : {}) }))
+    setFilters((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'buildingId' || key === 'campusId' ? { floorId: '' } : {}),
+      ...(key === 'campusId' ? { buildingId: '' } : {}),
+    }))
     setPagination((current) => ({ ...current, page: 1 }))
   }
 
@@ -246,6 +264,7 @@ export default function StructureManagementPage() {
     if (field.options) return field.options.map((value) => ({ value, label: displayValue(value) }))
     if (field.source === 'campuses') return options.campuses.map((item) => ({ value: item.id, label: item.name }))
     if (field.source === 'departments') return options.departments.map((item) => ({ value: item.id, label: item.name }))
+    if (field.source === 'departmentHeads') return options.departmentHeads.map((item) => ({ value: item.id, label: item.fullName }))
     if (field.source === 'buildings') return options.buildings.map((item) => ({ value: item.id, label: `${item.buildingName} · ${item.campusName}` }))
     if (field.source === 'floors') return options.floors.map((item) => ({ value: item.id, label: `${item.floorName || `Floor ${item.floorNumber}`} (${item.floorNumber})` }))
     return []
@@ -259,7 +278,7 @@ export default function StructureManagementPage() {
       if (field.clientOnly || (field.name === 'floorId' && !editing)) return
       const value = draft[field.name]
       if (value === '' || value === undefined) {
-        if (['capacity', 'area', 'latitude', 'longitude', 'departmentId'].includes(field.name)) payload[field.name] = null
+        if (['capacity', 'area', 'latitude', 'longitude', 'departmentId', 'departmentHeadId'].includes(field.name)) payload[field.name] = null
         return
       }
       payload[field.name] = field.type === 'number' ? Number(value) : value
@@ -347,9 +366,13 @@ export default function StructureManagementPage() {
             {entity === 'rooms' && <>
               <select className="filter-select" value={filters.campusId} onChange={(event) => setFilter('campusId', event.target.value)} aria-label="Filter by campus"><option value="">All campuses</option>{options.campuses.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select>
               <select className="filter-select" value={filters.buildingId} onChange={(event) => setFilter('buildingId', event.target.value)} aria-label="Filter by building"><option value="">All buildings</option>{options.buildings.filter((item) => !filters.campusId || item.campusId === filters.campusId).map((item) => <option value={item.id} key={item.id}>{item.buildingName}</option>)}</select>
+              {filters.buildingId && <select className="filter-select" value={filters.floorId} onChange={(event) => setFilter('floorId', event.target.value)} aria-label="Filter by floor"><option value="">All floors</option>{options.floors.map((item) => <option value={item.id} key={item.id}>{item.floorName || `Floor ${item.floorNumber}`}</option>)}</select>}
               <select className="filter-select" value={filters.departmentId} onChange={(event) => setFilter('departmentId', event.target.value)} aria-label="Filter by department"><option value="">All departments</option>{options.departments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select>
               <select className="filter-select" value={filters.roomType} onChange={(event) => setFilter('roomType', event.target.value)} aria-label="Filter by room type"><option value="">All types</option>{entityConfig.rooms.fields.find((field) => field.name === 'roomType').options.map((value) => <option value={value} key={value}>{displayValue(value)}</option>)}</select>
+              <select className="filter-select" value={filters.availabilityStatus} onChange={(event) => setFilter('availabilityStatus', event.target.value)} aria-label="Filter by availability"><option value="">All availability</option>{['AVAILABLE', 'UNAVAILABLE', 'MAINTENANCE', 'RESERVED'].map((value) => <option value={value} key={value}>{value}</option>)}</select>
+              <select className="filter-select" value={filters.status} onChange={(event) => setFilter('status', event.target.value)} aria-label="Filter by record status"><option value="">All statuses</option>{['ACTIVE', 'INACTIVE'].map((value) => <option value={value} key={value}>{value}</option>)}</select>
             </>}
+            <select className="filter-select" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }} aria-label="Sort records">{sortOptions[entity].map(([value, label]) => <option value={value} key={value}>Sort: {label}</option>)}</select>
             <form className="search-box" onSubmit={submitSearch}><Search size={16} /><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={`Search ${config.label.toLowerCase()}`} aria-label={`Search ${config.label}`} /><button className="search-submit">Search</button></form>
           </div>
         </div>

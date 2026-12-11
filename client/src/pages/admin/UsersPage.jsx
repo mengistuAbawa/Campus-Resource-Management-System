@@ -20,7 +20,7 @@ export default function UsersPage() {
   const [confirmingUser, setConfirmingUser] = useState(null)
   const [reason, setReason] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [scopeOptions, setScopeOptions] = useState({ campuses: [], departments: [] })
+  const [scopeOptions, setScopeOptions] = useState({ campuses: [], departments: [], departmentHeads: [] })
   const [scopeUser, setScopeUser] = useState(null)
   const [scopeForm, setScopeForm] = useState({ campusId: '', departmentId: '' })
   const [savingScope, setSavingScope] = useState(false)
@@ -46,6 +46,7 @@ export default function UsersPage() {
       if (active) setScopeOptions({
         campuses: campuses.data.data.campuses,
         departments: departments.data.data.departments,
+        departmentHeads: [],
       })
     }).catch((requestError) => {
       if (active) toast.error(getErrorMessage(requestError, 'Campus and department scopes could not be loaded.'))
@@ -164,7 +165,7 @@ export default function UsersPage() {
           <div className="dialog-icon"><MapPin size={18} /></div>
           <h2 id="scope-dialog-heading">Assign campus scope</h2>
           <p>Set which campus and department this account can access.</p>
-          <label className="form-field" htmlFor="scope-campus"><span>Campus</span><select id="scope-campus" value={scopeForm.campusId} onChange={(event) => setScopeForm({ campusId: event.target.value, departmentId: '' })}><option value="">No campus assigned</option>{scopeOptions.campuses.map((campus) => <option value={campus.id} key={campus.id}>{campus.name}</option>)}</select></label>
+          <label className="form-field" htmlFor="scope-campus"><span>Campus</span><select id="scope-campus" value={scopeForm.campusId} onChange={(event) => setScopeForm({ campusId: event.target.value, departmentId: '' })}>{currentUser.role === 'super_admin' && <option value="">No campus assigned</option>}{scopeOptions.campuses.map((campus) => <option value={campus.id} key={campus.id}>{campus.name}</option>)}</select></label>
           <label className="form-field" htmlFor="scope-department"><span>Department</span><select id="scope-department" value={scopeForm.departmentId} onChange={(event) => setScopeForm((current) => ({ ...current, departmentId: event.target.value }))}><option value="">No department assigned</option>{scopeOptions.departments.filter((department) => !scopeForm.campusId || !department.campusId || department.campusId === scopeForm.campusId).map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}</select></label>
           <div className="dialog-actions"><button className="button button-secondary" onClick={() => setScopeUser(null)}>Cancel</button><button className="button button-primary" disabled={savingScope} onClick={saveScope}>{savingScope ? 'Saving…' : 'Save scope'}</button></div>
         </section>

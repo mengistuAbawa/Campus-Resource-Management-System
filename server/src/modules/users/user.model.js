@@ -21,7 +21,7 @@ async function findById(id, db = pool) {
   return result.rows[0] || null;
 }
 
-async function list({ search, status, limit, offset }) {
+async function list({ search, status, role, actor, limit, offset }) {
   const values = [];
   const conditions = [];
   if (search) {
@@ -31,6 +31,14 @@ async function list({ search, status, limit, offset }) {
   if (status) {
     values.push(status);
     conditions.push(`u.account_status = $${values.length}`);
+  }
+  if (role) {
+    values.push(role);
+    conditions.push(`r.code = $${values.length}`);
+  }
+  if (actor.role === 'campus_admin') {
+    values.push(actor.campusId || '00000000-0000-0000-0000-000000000000');
+    conditions.push(`u.campus_id = $${values.length}`);
   }
   values.push(limit, offset);
   const result = await pool.query(
